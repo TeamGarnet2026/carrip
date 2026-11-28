@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server'
+import { publicErrorMessage } from '@/lib/api/errors'
 import { requireAuthUser } from '@/lib/api/auth'
 import { createShareForRoute } from '@/lib/share/service'
 
@@ -30,7 +31,7 @@ export async function POST(_request: Request, { params }: RouteShareParams) {
     return NextResponse.json(share)
   } catch (error) {
     const message =
-      error instanceof Error ? error.message : '共有URLの生成に失敗しました'
+      publicErrorMessage(error, '共有URLの生成に失敗しました')
     console.error('POST /api/routes/[id]/share failed:', error)
     return NextResponse.json({ error: message, code: 'DR-EXT-006' }, { status: 503 })
   }

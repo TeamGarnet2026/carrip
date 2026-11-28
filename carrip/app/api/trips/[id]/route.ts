@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server'
+import { publicErrorMessage } from '@/lib/api/errors'
 import { requireAuthUser } from '@/lib/api/auth'
 import { deleteTripForUser, getTripDetailForUser } from '@/lib/trips/service'
 
@@ -25,7 +26,7 @@ export async function GET(_request: Request, { params }: RouteParams) {
     return NextResponse.json(detail)
   } catch (error) {
     const message =
-      error instanceof Error ? error.message : '旅行プランの取得に失敗しました'
+      publicErrorMessage(error, '旅行プランの取得に失敗しました')
     console.error('GET /api/trips/[id] failed:', error)
     return NextResponse.json({ error: message }, { status: 500 })
   }
@@ -49,7 +50,7 @@ export async function DELETE(_request: Request, { params }: RouteParams) {
     return NextResponse.json({ success: true })
   } catch (error) {
     const message =
-      error instanceof Error ? error.message : '旅行プランの削除に失敗しました'
+      publicErrorMessage(error, '旅行プランの削除に失敗しました')
     console.error('DELETE /api/trips/[id] failed:', error)
     return NextResponse.json({ error: message }, { status: 500 })
   }

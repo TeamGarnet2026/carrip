@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server'
+import { publicErrorMessage } from '@/lib/api/errors'
 import { ZodError } from 'zod'
 import { requireAuthUser } from '@/lib/api/auth'
 import { createTripSchema } from '@/lib/trips/schema'
@@ -17,7 +18,7 @@ export async function GET() {
     return NextResponse.json({ trips, count: trips.length })
   } catch (error) {
     const message =
-      error instanceof Error ? error.message : '旅行プラン一覧の取得に失敗しました'
+      publicErrorMessage(error, '旅行プラン一覧の取得に失敗しました')
     console.error('GET /api/trips failed:', error)
     return NextResponse.json({ error: message }, { status: 500 })
   }
@@ -49,7 +50,7 @@ export async function POST(request: Request) {
     }
 
     const message =
-      error instanceof Error ? error.message : '旅行プランの保存に失敗しました'
+      publicErrorMessage(error, '旅行プランの保存に失敗しました')
     console.error('POST /api/trips failed:', error)
     return NextResponse.json({ error: message }, { status: 500 })
   }

@@ -105,6 +105,7 @@ export type Database = {
         Row: {
           category: string | null
           created_at: string
+          created_by: string | null
           google_place_id: string
           id: string
           lat: number
@@ -118,6 +119,7 @@ export type Database = {
         Insert: {
           category?: string | null
           created_at?: string
+          created_by?: string | null
           google_place_id: string
           id?: string
           lat: number
@@ -131,6 +133,7 @@ export type Database = {
         Update: {
           category?: string | null
           created_at?: string
+          created_by?: string | null
           google_place_id?: string
           id?: string
           lat?: number

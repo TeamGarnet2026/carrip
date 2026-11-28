@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server'
+import { publicErrorMessage } from '@/lib/api/errors'
 import { ZodError } from 'zod'
 import { enforceRateLimit } from '@/lib/api/rate-limit'
 import {
@@ -20,7 +21,7 @@ function errorResponse(error: unknown, fallbackMessage: string) {
     )
   }
 
-  const message = error instanceof Error ? error.message : fallbackMessage
+  const message = publicErrorMessage(error, fallbackMessage)
   console.error('POST /api/routes/build failed:', error)
   return NextResponse.json({ error: message }, { status: 500 })
 }

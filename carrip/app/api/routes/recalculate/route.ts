@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server'
+import { publicErrorMessage } from '@/lib/api/errors'
 import { ZodError } from 'zod'
 import { enforceRateLimit } from '@/lib/api/rate-limit'
 import {
@@ -49,7 +50,7 @@ export async function POST(request: Request) {
     }
 
     const message =
-      error instanceof Error ? error.message : 'ルートの再計算に失敗しました'
+      publicErrorMessage(error, 'ルートの再計算に失敗しました')
     console.error('POST /api/routes/recalculate failed:', error)
     return NextResponse.json({ error: message }, { status: 500 })
   }

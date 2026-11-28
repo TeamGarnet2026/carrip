@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server'
+import { publicErrorMessage } from '@/lib/api/errors'
 import { enforceRateLimit } from '@/lib/api/rate-limit'
 import { createClient } from '@/utils/supabase/server'
 import { getShareByShortCode } from '@/lib/share/service'
@@ -42,7 +43,7 @@ export async function GET(request: Request, { params }: ShareParams) {
     return NextResponse.json(result)
   } catch (error) {
     const message =
-      error instanceof Error ? error.message : '共有情報の取得に失敗しました'
+      publicErrorMessage(error, '共有情報の取得に失敗しました')
     console.error('GET /api/share/[short_code] failed:', error)
     return NextResponse.json({ error: message }, { status: 500 })
   }

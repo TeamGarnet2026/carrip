@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server'
+import { PublicError, publicErrorMessage } from '@/lib/api/errors'
 import { ZodError } from 'zod'
 import { enforceRateLimit } from '@/lib/api/rate-limit'
 import {
@@ -12,7 +13,7 @@ import { buildTollCacheKey, queryTollPrice } from '@/lib/prices/toll'
 
 function parseLatLng(value: string | null, label: string) {
   if (!value) {
-    throw new Error(`${label} は lat,lng 形式で指定してください`)
+    throw new PublicError(`${label} は lat,lng 形式で指定してください`)
   }
 
   const [latRaw, lngRaw] = value.split(',')
@@ -20,7 +21,7 @@ function parseLatLng(value: string | null, label: string) {
   const lng = Number(lngRaw)
 
   if (!Number.isFinite(lat) || !Number.isFinite(lng)) {
-    throw new Error(`${label} は lat,lng 形式で指定してください`)
+    throw new PublicError(`${label} は lat,lng 形式で指定してください`)
   }
 
   return { lat, lng }
@@ -34,7 +35,7 @@ function parseViaList(value: string | null) {
     const lat = Number(latRaw)
     const lng = Number(lngRaw)
     if (!Number.isFinite(lat) || !Number.isFinite(lng)) {
-      throw new Error(`via[${index}] は lat,lng 形式で指定してください`)
+      throw new PublicError(`via[${index}] は lat,lng 形式で指定してください`)
     }
     return { lat, lng }
   })
@@ -88,8 +89,11 @@ export async function GET(request: Request) {
     }
 
     const message =
-      error instanceof Error ? error.message : '高速料金の取得に失敗しました'
+      publicErrorMessage(error, '高速料金の取得に失敗しました')
     console.error('GET /api/prices/toll failed:', error)
-    return NextResponse.json({ error: message }, { status: 502 })
+    return NextResponse.json(
+      { error: message },
+      { status: error instanceof PublicError ? 400 : 502 }
+    )
   }
 }
