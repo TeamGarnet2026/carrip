@@ -329,7 +329,10 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      get_shared_trip: {
+        Args: { p_short_code: string }
+        Returns: Json
+      }
     }
     Enums: {
       [_ in never]: never

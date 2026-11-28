@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server'
 import { ZodError } from 'zod'
+import { enforceRateLimit } from '@/lib/api/rate-limit'
 import {
   getCachedTollPrice,
   setCachedTollPrice,
@@ -40,6 +41,14 @@ function parseViaList(value: string | null) {
 }
 
 export async function GET(request: Request) {
+  // ログイン不要で NAVITIME を呼ぶため、回数を制限して利用料を抑える
+  const limited = await enforceRateLimit(request, {
+    name: 'prices-toll',
+    limit: 30,
+    windowSeconds: 60,
+  })
+  if (limited) return limited
+
   if (!isNavitimeConfigured()) {
     return NextResponse.json(
       { error: 'RAPIDAPI_KEY / RAPIDAPI_HOST が未設定です' },

@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server'
+import { enforceRateLimit } from '@/lib/api/rate-limit'
 import { createClient } from '@/utils/supabase/server'
 import { getShareByShortCode } from '@/lib/share/service'
 
@@ -6,7 +7,15 @@ type ShareParams = {
   params: Promise<{ short_code: string }>
 }
 
-export async function GET(_request: Request, { params }: ShareParams) {
+export async function GET(request: Request, { params }: ShareParams) {
+  // 共有コードの総当たりを防ぐ
+  const limited = await enforceRateLimit(request, {
+    name: 'share-view',
+    limit: 30,
+    windowSeconds: 60,
+  })
+  if (limited) return limited
+
   try {
     const { short_code } = await params
     const supabase = await createClient()
