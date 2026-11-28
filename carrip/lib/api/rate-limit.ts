@@ -10,10 +10,37 @@ export type RateLimitOptions = {
   windowSeconds: number
 }
 
+/** メモリのカウンターがこの件数を超えたら、期限切れの分を捨てる */
+const MEMORY_COUNTER_PRUNE_THRESHOLD = 10_000
+
+/**
+ * 回数制限に使う利用者の IP。
+ * x-forwarded-for の先頭は利用者が自由に書けるため、偽装できない値を優先する。
+ */
 export function clientIdentifier(request: Request): string {
-  const forwarded = request.headers.get('x-forwarded-for')
-  if (forwarded) return forwarded.split(',')[0].trim()
-  return request.headers.get('x-real-ip') ?? 'unknown'
+  // Vercel が付ける値。利用者が送った同名ヘッダーは Vercel が上書きする
+  const vercel = request.headers.get('x-vercel-forwarded-for')?.split(',')[0].trim()
+  if (vercel) return vercel
+
+  const realIp = request.headers.get('x-real-ip')?.trim()
+  if (realIp) return realIp
+
+  // 直前のプロキシが付けた末尾の値を使う
+  const forwarded = request.headers
+    .get('x-forwarded-for')
+    ?.split(',')
+    .map((part) => part.trim())
+    .filter(Boolean)
+  if (forwarded?.length) return forwarded[forwarded.length - 1]
+
+  return 'unknown'
+}
+
+function pruneMemoryCounters(now: number) {
+  if (memoryCounters.size <= MEMORY_COUNTER_PRUNE_THRESHOLD) return
+  for (const [key, entry] of memoryCounters) {
+    if (now > entry.resetAt) memoryCounters.delete(key)
+  }
 }
 
 async function incrementCounter(
@@ -30,6 +57,7 @@ async function incrementCounter(
   }
 
   const now = Date.now()
+  pruneMemoryCounters(now)
   const entry = memoryCounters.get(key)
   if (!entry || now > entry.resetAt) {
     memoryCounters.set(key, { count: 1, resetAt: now + windowSeconds * 1000 })

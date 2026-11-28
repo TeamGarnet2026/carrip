@@ -12,6 +12,12 @@ import {
   ROUND_TRIP_RETURN_COLOR,
   splitRoundTripPolyline,
 } from '@/lib/maps/round-trip-display'
+import type { RouteStop } from '@/lib/routes/types'
+
+/** 座標だけで足りるテスト用に、RouteStop の必須項目を埋める */
+function stopAt(lat: number, lng: number, extra: Partial<RouteStop> = {}): RouteStop {
+  return { place_id: `${lat},${lng}`, name: '', address: '', lat, lng, ...extra }
+}
 
 describe('isRoundTripRoute', () => {
   it('respects explicit round_trip flag', () => {
@@ -162,9 +168,9 @@ describe('computeRoundTripLegDurations', () => {
     { lat: 35.001, lng: 135.001 },
   ]
   const stops = [
-    { lat: 35.5, lng: 135.5 },
-    { lat: 36, lng: 136 },
-    { lat: 35.8, lng: 135.8, is_rest_stop: true },
+    stopAt(35.5, 135.5),
+    stopAt(36, 136),
+    stopAt(35.8, 135.8, { is_rest_stop: true }),
   ]
 
   it('splits section durations at the last outbound stop', () => {
@@ -190,7 +196,7 @@ describe('computeRoundTripLegDurations', () => {
       formatRouteDuration({
         round_trip: true,
         polyline,
-        stops: [{ lat: 36, lng: 136 }],
+        stops: [stopAt(36, 136)],
         sections: [
           { type: 'move', name: '走行1', duration_min: 90 },
           { type: 'point', name: 'A' },

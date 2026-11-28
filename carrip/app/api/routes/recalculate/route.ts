@@ -1,5 +1,7 @@
 import { NextResponse } from 'next/server'
+import { publicErrorMessage } from '@/lib/api/errors'
 import { ZodError } from 'zod'
+import { enforceRateLimit } from '@/lib/api/rate-limit'
 import {
   recalculateRoute,
   recalculateRouteStub,
@@ -8,6 +10,14 @@ import { routeRecalculateSchema } from '@/lib/routes/schema'
 import { isRouteGenerationConfigured } from '@/lib/routes/build'
 
 export async function POST(request: Request) {
+  // ログイン不要で Google Routes / NAVITIME を呼ぶため、回数を制限して利用料を抑える
+  const limited = await enforceRateLimit(request, {
+    name: 'routes-recalculate',
+    limit: 20,
+    windowSeconds: 60,
+  })
+  if (limited) return limited
+
   const { searchParams } = new URL(request.url)
   const stubMode = searchParams.get('mode') === 'stub'
 
@@ -40,7 +50,7 @@ export async function POST(request: Request) {
     }
 
     const message =
-      error instanceof Error ? error.message : 'ルートの再計算に失敗しました'
+      publicErrorMessage(error, 'ルートの再計算に失敗しました')
     console.error('POST /api/routes/recalculate failed:', error)
     return NextResponse.json({ error: message }, { status: 500 })
   }

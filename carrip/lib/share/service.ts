@@ -3,11 +3,20 @@ import type { Database } from '@/types/supabase'
 
 type DbClient = SupabaseClient<Database>
 
+const SHORT_CODE_CHARS = 'abcdefghijklmnopqrstuvwxyz0123456789'
+// DB の short_code 列の長さ制約が不明なため既存と同じ 8 文字に揃える
+const SHORT_CODE_LENGTH = 8
+
+/** 推測されにくいよう暗号論的乱数で生成する（252 = 36 * 7 で偏りを除く） */
 function generateShortCode(): string {
-  const chars = 'abcdefghijklmnopqrstuvwxyz0123456789'
   let code = ''
-  for (let i = 0; i < 8; i += 1) {
-    code += chars[Math.floor(Math.random() * chars.length)]
+  while (code.length < SHORT_CODE_LENGTH) {
+    const bytes = crypto.getRandomValues(new Uint8Array(SHORT_CODE_LENGTH * 2))
+    for (const byte of bytes) {
+      if (byte >= 252) continue
+      code += SHORT_CODE_CHARS[byte % SHORT_CODE_CHARS.length]
+      if (code.length === SHORT_CODE_LENGTH) break
+    }
   }
   return code
 }
@@ -93,85 +102,41 @@ export async function createShareForRoute(
   throw new Error('共有URLの生成に失敗しました')
 }
 
+export type SharedTripResult =
+  | { status: 'not_found' }
+  | { status: 'expired' }
+  | {
+      status: 'ok'
+      share: { expires_at: string }
+      route: Record<string, unknown> | null
+      trip: Record<string, unknown> | null
+      stops: Array<Record<string, unknown>>
+    }
+
+/**
+ * 共有リンクの内容を取得する。
+ * テーブルは anon に公開せず、short_code を知っている場合だけ
+ * SECURITY DEFINER の RPC が表示に必要なカラムを返す。
+ */
 export async function getShareByShortCode(
   supabase: DbClient,
   shortCode: string
-) {
-  const { data: share, error } = await supabase
-    .from('shares')
-    .select('*')
-    .eq('short_code', shortCode)
-    .maybeSingle()
+): Promise<SharedTripResult> {
+  if (!/^[a-z0-9]{8,32}$/.test(shortCode)) {
+    return { status: 'not_found' }
+  }
+
+  const { data, error } = await supabase.rpc('get_shared_trip', {
+    p_short_code: shortCode,
+  })
 
   if (error) {
     throw new Error(error.message)
   }
 
-  if (!share) {
-    return { status: 'not_found' as const }
+  const result = data as SharedTripResult | null
+  if (!result || typeof result !== 'object' || !('status' in result)) {
+    return { status: 'not_found' }
   }
-
-  if (new Date(share.expires_at) < new Date()) {
-    return { status: 'expired' as const, share }
-  }
-
-  const { data: route, error: routeError } = await supabase
-    .from('routes')
-    .select('*')
-    .eq('id', share.route_id)
-    .maybeSingle()
-
-  if (routeError) {
-    throw new Error(routeError.message)
-  }
-
-  const { data: stops, error: stopsError } = await supabase
-    .from('route_stops')
-    .select(
-      `
-      stop_order,
-      stay_minutes,
-      parking_cost,
-      admission_fee,
-      pois (
-        google_place_id,
-        name,
-        lat,
-        lng,
-        prefecture,
-        category,
-        rating
-      )
-    `
-    )
-    .eq('route_id', share.route_id)
-    .order('stop_order', { ascending: true })
-
-  if (stopsError) {
-    throw new Error(stopsError.message)
-  }
-
-  const { data: tripRow } = await supabase
-    .from('routes')
-    .select('trip_id')
-    .eq('id', share.route_id)
-    .maybeSingle()
-
-  let trip = null
-  if (tripRow?.trip_id) {
-    const { data } = await supabase
-      .from('trips')
-      .select('origin, prefecture, departure_date, days, people')
-      .eq('id', tripRow.trip_id)
-      .maybeSingle()
-    trip = data
-  }
-
-  return {
-    status: 'ok' as const,
-    share,
-    route,
-    stops: stops ?? [],
-    trip,
-  }
+  return result
 }

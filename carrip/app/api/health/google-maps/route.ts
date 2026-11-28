@@ -1,8 +1,12 @@
 import { NextResponse } from 'next/server'
+import { devOnlyGuard } from '@/lib/dev/guard'
 import { checkGoogleMapsHealth } from '@/lib/google/maps-health'
 
-
+// 呼ぶたびに有料の Places 検索が走り、キー設定の状態も漏れるため開発環境だけで使う
 export async function GET() {
+  const blocked = devOnlyGuard()
+  if (blocked) return blocked
+
   try {
     const health = await checkGoogleMapsHealth()
     return NextResponse.json(health, { status: health.ok ? 200 : 503 })

@@ -1,5 +1,7 @@
 import { NextResponse } from 'next/server'
+import { PublicError, publicErrorMessage } from '@/lib/api/errors'
 import { ZodError } from 'zod'
+import { enforceRateLimit } from '@/lib/api/rate-limit'
 import {
   getCachedTollPrice,
   setCachedTollPrice,
@@ -11,7 +13,7 @@ import { buildTollCacheKey, queryTollPrice } from '@/lib/prices/toll'
 
 function parseLatLng(value: string | null, label: string) {
   if (!value) {
-    throw new Error(`${label} は lat,lng 形式で指定してください`)
+    throw new PublicError(`${label} は lat,lng 形式で指定してください`)
   }
 
   const [latRaw, lngRaw] = value.split(',')
@@ -19,7 +21,7 @@ function parseLatLng(value: string | null, label: string) {
   const lng = Number(lngRaw)
 
   if (!Number.isFinite(lat) || !Number.isFinite(lng)) {
-    throw new Error(`${label} は lat,lng 形式で指定してください`)
+    throw new PublicError(`${label} は lat,lng 形式で指定してください`)
   }
 
   return { lat, lng }
@@ -33,13 +35,21 @@ function parseViaList(value: string | null) {
     const lat = Number(latRaw)
     const lng = Number(lngRaw)
     if (!Number.isFinite(lat) || !Number.isFinite(lng)) {
-      throw new Error(`via[${index}] は lat,lng 形式で指定してください`)
+      throw new PublicError(`via[${index}] は lat,lng 形式で指定してください`)
     }
     return { lat, lng }
   })
 }
 
 export async function GET(request: Request) {
+  // ログイン不要で NAVITIME を呼ぶため、回数を制限して利用料を抑える
+  const limited = await enforceRateLimit(request, {
+    name: 'prices-toll',
+    limit: 30,
+    windowSeconds: 60,
+  })
+  if (limited) return limited
+
   if (!isNavitimeConfigured()) {
     return NextResponse.json(
       { error: 'RAPIDAPI_KEY / RAPIDAPI_HOST が未設定です' },
@@ -79,8 +89,11 @@ export async function GET(request: Request) {
     }
 
     const message =
-      error instanceof Error ? error.message : '高速料金の取得に失敗しました'
+      publicErrorMessage(error, '高速料金の取得に失敗しました')
     console.error('GET /api/prices/toll failed:', error)
-    return NextResponse.json({ error: message }, { status: 502 })
+    return NextResponse.json(
+      { error: message },
+      { status: error instanceof PublicError ? 400 : 502 }
+    )
   }
 }

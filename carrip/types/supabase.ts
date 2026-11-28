@@ -105,6 +105,7 @@ export type Database = {
         Row: {
           category: string | null
           created_at: string
+          created_by: string | null
           google_place_id: string
           id: string
           lat: number
@@ -118,6 +119,7 @@ export type Database = {
         Insert: {
           category?: string | null
           created_at?: string
+          created_by?: string | null
           google_place_id: string
           id?: string
           lat: number
@@ -131,6 +133,7 @@ export type Database = {
         Update: {
           category?: string | null
           created_at?: string
+          created_by?: string | null
           google_place_id?: string
           id?: string
           lat?: number
@@ -329,7 +332,10 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      get_shared_trip: {
+        Args: { p_short_code: string }
+        Returns: Json
+      }
     }
     Enums: {
       [_ in never]: never
