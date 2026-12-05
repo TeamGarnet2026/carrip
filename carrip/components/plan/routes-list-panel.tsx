@@ -28,6 +28,7 @@ import {
   type CostDiff,
 } from '@/lib/routes/cost-diff'
 import { recalculateRouteCostsLocally } from '@/lib/routes/cost-sources'
+import { getEffectiveFuelEfficiency } from '@/lib/routes/fuel-efficiency'
 import type {
   RouteCandidate,
   RouteSearchResponse,
@@ -491,7 +492,7 @@ export function RoutesListPanel({ planId }: RoutesListPanelProps) {
               onStopsChange={handleStopsChange}
               map={<div className="hidden md:block">{renderMap(false)}</div>}
               departureTime={session?.form.options.departureTime}
-              fuelKmL={session?.form.vehicle.fuel_km_l}
+              fuelKmL={session ? getEffectiveFuelEfficiency(session.form.vehicle) : undefined}
               costDiff={selectedCostDiff}
             />
           </div>

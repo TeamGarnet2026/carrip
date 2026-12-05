@@ -41,7 +41,7 @@ describe('buildCostBreakdown fuel', () => {
       0
     )
 
-    expect(breakdown.fuel).toBe(Math.round((200 / 20) * 140))
+    expect(breakdown.fuel).toBe(Math.round((200 / (20 * 0.82)) * 140))
   })
 
   it('calculates fuel cost with premium price when explicitly selected', () => {
@@ -58,6 +58,6 @@ describe('buildCostBreakdown fuel', () => {
       0
     )
 
-    expect(breakdown.fuel).toBe(Math.round((150 / 15) * 190))
+    expect(breakdown.fuel).toBe(Math.round((150 / (15 * 0.82)) * 190))
   })
 })

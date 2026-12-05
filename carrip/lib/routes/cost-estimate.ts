@@ -1,26 +1,13 @@
 import type { RouteGenerateRequest } from '@/lib/routes/types'
 import { calculateTotalAdmissionCost } from '@/lib/google/admission-fee'
 import { getFuelPriceYen } from '@/lib/routes/fuel'
+import { getEffectiveFuelEfficiency } from '@/lib/routes/fuel-efficiency'
 
 export type CostBreakdown = {
   fuel: number
   toll: number
   parking: number
   admission: number
-}
-
-const DEFAULT_FUEL_KM_L: Record<string, number> = {
-  compact: 18,
-  kei: 23,
-  sedan: 15,
-  suv: 12,
-  minivan: 11,
-  custom: 15,
-}
-
-function getFuelEfficiency(request: RouteGenerateRequest): number {
-  if (request.vehicle.fuel_km_l) return request.vehicle.fuel_km_l
-  return DEFAULT_FUEL_KM_L[request.vehicle.type] ?? 15
 }
 
 export function buildCostBreakdown(
@@ -31,7 +18,8 @@ export function buildCostBreakdown(
   parkingYen = 0,
   fuelPriceYen?: number
 ): CostBreakdown {
-  const fuelKmL = getFuelEfficiency(request)
+  // 実効燃費 = カタログ燃費 × 車種係数 × 道路係数 × 季節係数
+  const fuelKmL = getEffectiveFuelEfficiency(request.vehicle)
   const unitPrice = fuelPriceYen ?? getFuelPriceYen(request.vehicle)
   const fuel = Math.round((distanceKm / fuelKmL) * unitPrice)
   const admission = calculateTotalAdmissionCost(
