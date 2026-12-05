@@ -5,6 +5,7 @@ import type {
   RouteCandidate,
   RouteStop,
 } from '@/lib/routes/types'
+import { EV_ELECTRICITY_YEN_PER_KWH } from '@/lib/routes/fuel'
 
 export type CostConfidence = 'high' | 'medium' | 'low'
 
@@ -42,6 +43,11 @@ function describeFuelSource(
       return { label: '月次平均単価', confidence: 'medium' }
     case 'fixed_fallback':
       return { label: '固定単価（概算）', confidence: 'low' }
+    case 'ev_fixed':
+      return {
+        label: `電気代目安単価（${EV_ELECTRICITY_YEN_PER_KWH}円/kWh）`,
+        confidence: 'medium',
+      }
     default:
       return { label: '距離×燃費で計算', confidence: 'medium' }
   }
