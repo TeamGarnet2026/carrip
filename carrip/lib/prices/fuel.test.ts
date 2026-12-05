@@ -122,6 +122,6 @@ describe('buildCostBreakdown fuel override', () => {
       169
     )
 
-    expect(breakdown.fuel).toBe(Math.round((200 / 18) * 169))
+    expect(breakdown.fuel).toBe(Math.round((200 / (18 * 0.82)) * 169))
   })
 })
