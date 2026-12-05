@@ -9,13 +9,24 @@ export const KYOTO_PLACES = [
   { place_id: 'e2e-ginkakuji', name: '銀閣寺', address: '日本、京都府京都市左京区銀閣寺町２', lat: 35.0270, lng: 135.7982, rating: 4.4, user_rating_count: 20000, category: 'tourist' },
 ]
 
+/** 出発地の候補として返す固定の地点 */
+export const ORIGIN_CANDIDATES = [
+  { place_id: 'e2e-kyoto-station', name: '京都駅', prefecture: '京都府', locality: '京都市下京区東塩小路釜殿町', lat: 34.9858, lng: 135.7588 },
+]
+
 /**
  * 外部 API を使う通信を固定の応答に差し替える。
+ * - 出発地の候補 … ORIGIN_CANDIDATES
  * - 行き先のおすすめ・検索 … KYOTO_PLACES
  * - ルート計算・再計算 … サーバーのスタブモード（?mode=stub）
  * - Google マップ・地図タイル … 読み込まない（テストでは地図の中身を見ない）
  */
 export async function mockExternalApis(page: Page) {
+  await page.route('**/api/pois/origin**', (route) => {
+    const q = new URL(route.request().url()).searchParams.get('q') ?? ''
+    const places = ORIGIN_CANDIDATES.filter((place) => place.name.includes(q) || q.includes(place.name))
+    return route.fulfill({ json: { places } })
+  })
   await page.route('**/api/pois/suggest**', (route) =>
     route.fulfill({
       json: { count: KYOTO_PLACES.length, places: KYOTO_PLACES, degraded: false },
