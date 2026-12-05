@@ -92,3 +92,54 @@ describe('legMinutesFromSections', () => {
     ).toEqual([15, 20])
   })
 })
+
+describe('buildItinerary multi-day', () => {
+  // 出発 → A(2h運転, 3h滞在) → B(2h, 3h) → C(2h, 3h) → D(2h, 3h) → 帰り 2h
+  const route = {
+    stops: [stop('A', 35.1, 180), stop('B', 35.2, 180), stop('C', 35.3, 180), stop('D', 35.4, 180)],
+    polyline: [origin],
+    sections: [
+      { type: 'move', name: '', duration_min: 120 },
+      { type: 'point', name: 'A' },
+      { type: 'move', name: '', duration_min: 120 },
+      { type: 'point', name: 'B' },
+      { type: 'move', name: '', duration_min: 120 },
+      { type: 'point', name: 'C' },
+      { type: 'move', name: '', duration_min: 120 },
+      { type: 'point', name: 'D' },
+      { type: 'move', name: '', duration_min: 120 },
+    ],
+    total_duration_min: 600,
+    round_trip: true,
+    departure_time: '2026-12-12T08:00:00+09:00',
+  }
+
+  it('keeps a single-day itinerary without day headers', () => {
+    const entries = buildItinerary(route, undefined, { days: 1 })
+    expect(entries.some((entry) => entry.kind === 'day')).toBe(false)
+    expect(entries[0]).toEqual({ kind: 'departure', time: '8:00' })
+  })
+
+  it('splits stops into days and restarts the clock each day', () => {
+    const entries = buildItinerary(route, undefined, { days: 2, departureDate: '2026-12-12' })
+
+    const headers = entries.filter((entry) => entry.kind === 'day')
+    expect(headers).toEqual([
+      expect.objectContaining({ day: 1, date: '2026-12-12', overLimit: false }),
+      expect.objectContaining({ day: 2, date: '2026-12-13', overLimit: false }),
+    ])
+    expect(entries[0]).toMatchObject({ kind: 'day', day: 1 })
+    expect(entries[1]).toEqual({ kind: 'departure', time: '8:00' })
+
+    const stops = entries.filter((entry) => entry.kind === 'stop')
+    expect(stops.map((entry) => [entry.stop.name, entry.day, entry.time])).toEqual([
+      ['A', 1, '10:00'],
+      ['B', 1, '15:00'],
+      // 2日目は出発時刻（8:00）から数え直す
+      ['C', 2, '10:00'],
+      ['D', 2, '15:00'],
+    ])
+    // 帰り道は最終日に含める
+    expect(entries.at(-1)).toEqual({ kind: 'arrival', time: '20:00' })
+  })
+})
