@@ -1,6 +1,10 @@
 import { NextResponse } from 'next/server'
 import { ZodError } from 'zod'
 import {
+  ROUTE_RECALCULATE_RATE_LIMITS,
+  enforceRateLimits,
+} from '@/lib/api/rate-limit'
+import {
   recalculateRoute,
   recalculateRouteStub,
 } from '@/lib/routes/recalculate'
@@ -28,6 +32,10 @@ export async function POST(request: Request) {
         { status: 503 }
       )
     }
+
+    // スタブは外部APIを呼ばないため、ライブ計算のときだけ回数を数える
+    const limited = await enforceRateLimits(request, ROUTE_RECALCULATE_RATE_LIMITS)
+    if (limited) return limited
 
     const result = await recalculateRoute(body)
     return NextResponse.json({ ...result, mode: 'live' })
