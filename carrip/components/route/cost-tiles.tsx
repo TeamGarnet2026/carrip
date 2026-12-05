@@ -7,7 +7,7 @@ import type { RouteCandidate } from '@/lib/routes/types'
 type CostTilesProps = {
   route: Pick<RouteCandidate, 'cost_breakdown' | 'cost_sources' | 'stops' | 'total_distance_km'>
   people: number
-  /** 車の燃費（km/L）。わかるときだけ燃料費の補足に出す */
+  /** 車の燃費（km/L、EV は電費 km/kWh）。わかるときだけ燃料費の補足に出す */
   fuelKmL?: number
   /** 直前の編集からの差分。指定すると増加を赤・減少を緑で表示する */
   diff?: CostDiff | null
@@ -16,10 +16,11 @@ type CostTilesProps = {
 /** 燃料費・高速・駐車・入場の4つのタイル（金額 + 根拠の一言） */
 export function CostTiles({ route, people, fuelKmL, diff }: CostTilesProps) {
   const sources = describeCostSources(route.cost_sources)
+  const efficiencyUnit = route.cost_sources?.fuel === 'ev_fixed' ? 'km/kWh' : 'km/L'
   const touristStops = route.stops.filter((stop) => !stop.is_rest_stop).length
   const notes: Record<(typeof COST_ITEMS)[number]['key'], string> = {
     fuel: fuelKmL
-      ? `${route.total_distance_km} km ÷ ${fuelKmL} km/L`
+      ? `${route.total_distance_km} km ÷ ${fuelKmL} ${efficiencyUnit}`
       : sources.fuel.label,
     toll: sources.toll.label,
     parking: touristStops > 0 ? `${touristStops}か所 · ${sources.parking.label}` : 'なし',

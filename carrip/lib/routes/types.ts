@@ -48,6 +48,7 @@ export type CostSources = {
     | 'government_api'
     | 'monthly_fallback'
     | 'fixed_fallback'
+    | 'ev_fixed'
   toll?: 'navitime' | 'estimate'
   parking?: ParkingSource
   admission?: 'places' | 'estimate'

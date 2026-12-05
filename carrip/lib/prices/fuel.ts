@@ -1,9 +1,11 @@
 import fallbackData from '@/data/fuel-prices-fallback.json'
 import { createPublicSupabaseClient } from '@/lib/supabase/public-client'
 import {
+  EV_ELECTRICITY_YEN_PER_KWH,
   FUEL_PRICE_YEN,
   type FuelType,
   type VehicleFuelInput,
+  isEvVehicle,
   resolveFuelType,
 } from '@/lib/routes/fuel'
 
@@ -13,6 +15,7 @@ export type FuelPriceSource =
   | 'government_api'
   | 'monthly_fallback'
   | 'fixed_fallback'
+  | 'ev_fixed'
 
 export type FuelPricesByType = Record<FuelType, number>
 
@@ -267,6 +270,19 @@ export async function resolveFuelPriceForVehicle(
   vehicle: VehicleFuelInput
 ): Promise<FuelPriceResult> {
   const fuelType = resolveFuelType(vehicle)
+
+  if (isEvVehicle(vehicle)) {
+    // EV は電気代単価で計算するため、ガソリン単価の取得（DB/外部API）は行わない
+    return {
+      prefecture,
+      fuel_type: fuelType,
+      price_yen: EV_ELECTRICITY_YEN_PER_KWH,
+      prices: { ...DEFAULT_FUEL_PRICE_YEN },
+      source: 'ev_fixed',
+      degraded: false,
+    }
+  }
+
   const resolved = await resolveFuelPricesWithFallback(prefecture)
 
   return {
