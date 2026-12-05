@@ -69,3 +69,27 @@ export async function enforceRateLimit(
     }
   )
 }
+
+/** 複数の時間枠（分・時など）の制限を順に確認し、最初に超えたものの 429 を返す */
+export async function enforceRateLimits(
+  request: Request,
+  optionsList: RateLimitOptions[]
+): Promise<NextResponse | null> {
+  for (const options of optionsList) {
+    const limited = await enforceRateLimit(request, options)
+    if (limited) return limited
+  }
+  return null
+}
+
+/** ルート生成（NAVITIME・Google を複数回呼ぶため課金が大きい） */
+export const ROUTE_BUILD_RATE_LIMITS: RateLimitOptions[] = [
+  { name: 'routes-build-minute', limit: 5, windowSeconds: 60 },
+  { name: 'routes-build-hour', limit: 30, windowSeconds: 60 * 60 },
+]
+
+/** ルート再計算（POI 編集のたびに呼ばれるため build より緩める） */
+export const ROUTE_RECALCULATE_RATE_LIMITS: RateLimitOptions[] = [
+  { name: 'routes-recalculate-minute', limit: 20, windowSeconds: 60 },
+  { name: 'routes-recalculate-hour', limit: 200, windowSeconds: 60 * 60 },
+]
