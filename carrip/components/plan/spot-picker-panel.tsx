@@ -170,12 +170,17 @@ export function SpotPickerPanel({ planId }: SpotPickerPanelProps) {
 
   const prefectures = session?.form.prefecture.join('|')
   const preferences = filter ?? session?.form.preferences.join('|')
+  const departureDate = session?.form.departureDate
+  const tripDays = session?.form.days
 
   useEffect(() => {
     if (!prefectures) return
 
     const params = new URLSearchParams()
     prefectures.split('|').forEach((p) => params.append('prefecture', p))
+    // 旅行日に営業していない場所はおすすめから外す
+    if (departureDate) params.set('date', departureDate)
+    if (tripDays) params.set('days', String(tripDays))
     preferences
       ?.split('|')
       .filter(Boolean)
@@ -247,7 +252,7 @@ export function SpotPickerPanel({ planId }: SpotPickerPanelProps) {
       })
 
     return () => controller.abort()
-  }, [prefectures, preferences, planId])
+  }, [prefectures, preferences, planId, departureDate, tripDays])
 
   const selectedIds = useMemo(
     () => new Set(selected.map((stop) => stop.place_id)),
@@ -355,6 +360,8 @@ export function SpotPickerPanel({ planId }: SpotPickerPanelProps) {
     if (session.form.prefecture[0]) {
       params.set('prefecture', session.form.prefecture[0])
     }
+    params.set('date', session.form.departureDate)
+    params.set('days', String(session.form.days))
 
     try {
       const response = await fetch(`/api/pois/search?${params.toString()}`)
@@ -769,8 +776,14 @@ function shortAddress(address: string): string {
   return address.replace(/^日本、\s*/, '').replace(/^〒\d{3}-\d{4}\s*/, '')
 }
 
+const CLOSED_ON_TRIP_LABEL = '旅行日は定休日'
+
 function spotMeta(spot: SpotCandidate): string {
-  return [spot.rating != null ? `評価 ${spot.rating.toFixed(1)}` : null, shortAddress(spot.address)]
+  return [
+    spot.closed_on_trip ? CLOSED_ON_TRIP_LABEL : null,
+    spot.rating != null ? `評価 ${spot.rating.toFixed(1)}` : null,
+    shortAddress(spot.address),
+  ]
     .filter(Boolean)
     .join(' · ')
 }
@@ -855,7 +868,11 @@ function SpotList({ state, selectedIds, isFull, onToggle, emptyMessage }: SpotLi
               </div>
               <p className="mt-2 mb-0 truncate text-[15px] font-semibold">{spot.name}</p>
               <p className="mt-0.5 mb-0 truncate text-[13px] text-muted">
-                {spot.rating != null ? `評価 ${spot.rating.toFixed(1)}` : shortAddress(spot.address)}
+                {spot.closed_on_trip
+                  ? CLOSED_ON_TRIP_LABEL
+                  : spot.rating != null
+                    ? `評価 ${spot.rating.toFixed(1)}`
+                    : shortAddress(spot.address)}
               </p>
             </li>
           )

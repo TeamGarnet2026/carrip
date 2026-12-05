@@ -9,6 +9,7 @@ import {
   searchRestAreas,
   searchTouristPois,
 } from '@/lib/poi/search'
+import { tripDatesQuerySchema } from '@/lib/poi/opening-hours'
 import { toSpotCandidate } from '@/lib/poi/suggest'
 import { poiSearchQuerySchema, type PoiSearchQuery } from '@/lib/trips/schema'
 
@@ -61,6 +62,12 @@ export async function GET(request: Request) {
       prefecture: url.searchParams.get('prefecture') ?? undefined,
     })
 
+    // 名前で探した場所は除外せず、旅行日が定休日なら画面で知らせる
+    const trip = tripDatesQuerySchema.parse({
+      date: url.searchParams.get('date') ?? undefined,
+      days: url.searchParams.get('days') ?? undefined,
+    })
+
     const cacheKey = `poi:text:${query.category}:${query.prefecture ?? ''}:${query.q}`
     let places = await getCachedPoiSearch(cacheKey)
     if (!places) {
@@ -71,7 +78,7 @@ export async function GET(request: Request) {
     return NextResponse.json({
       query,
       count: places.length,
-      places: places.map((place) => toSpotCandidate(place, query.category)),
+      places: places.map((place) => toSpotCandidate(place, query.category, trip)),
     })
   } catch (error) {
     if (error instanceof ZodError) {

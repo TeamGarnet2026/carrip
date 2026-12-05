@@ -6,6 +6,7 @@ import { searchTouristSpots } from '@/lib/google/places'
 import { PlacesQuotaExceededError } from '@/lib/google/quota'
 import type { PoiPlace } from '@/lib/google/types'
 import { MIN_POI_SPACING_KM, thinNearbyPlaces } from '@/lib/maps/route-corridor'
+import { isVisitableOnTrip, type TripDates } from '@/lib/poi/opening-hours'
 
 /** 行き先候補一覧に出す上限 */
 export const MAX_SUGGESTED_SPOTS = 10
@@ -20,13 +21,17 @@ export type SpotCandidate = {
   rating?: number
   user_rating_count?: number
   category?: string
+  /** 旅行日はすべて定休日（または閉業）。検索結果で知らせるために使う */
+  closed_on_trip?: boolean
 }
 
 export function toSpotCandidate(
   place: PoiPlace,
-  fallbackCategory = 'tourist'
+  fallbackCategory = 'tourist',
+  trip?: TripDates
 ): SpotCandidate {
   return {
+    ...(trip && !isVisitableOnTrip(place, trip) ? { closed_on_trip: true } : {}),
     place_id: place.id,
     name: place.name,
     address: place.address,
@@ -76,7 +81,9 @@ async function suggestForPrefecture(
 /** 都道府県ごとの人気観光スポットを行き先候補として返す */
 export async function suggestTouristSpots(
   prefectures: string[],
-  preferences: string[] = []
+  preferences: string[] = [],
+  /** 指定すると、旅行日に訪問できない候補を除外する（キャッシュは日付に関係なく共有） */
+  trip?: TripDates
 ): Promise<SuggestResult> {
   const results = await Promise.all(
     prefectures.map((prefecture) => suggestForPrefecture(prefecture, preferences))
@@ -88,6 +95,7 @@ export async function suggestTouristSpots(
     for (const place of result.places) {
       if (seen.has(place.id)) continue
       seen.add(place.id)
+      if (trip && !isVisitableOnTrip(place, trip)) continue
       merged.push(place)
     }
   }
