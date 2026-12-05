@@ -491,6 +491,8 @@ export function RoutesListPanel({ planId }: RoutesListPanelProps) {
               onStopsChange={handleStopsChange}
               map={<div className="hidden md:block">{renderMap(false)}</div>}
               departureTime={session?.form.options.departureTime}
+              days={session?.form.days}
+              departureDate={session?.form.departureDate}
               fuelKmL={session?.form.vehicle.fuel_km_l}
               costDiff={selectedCostDiff}
             />

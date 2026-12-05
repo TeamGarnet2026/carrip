@@ -234,6 +234,8 @@ export function ShareViewClient({ shortCode }: ShareViewPageProps) {
                 origin={trip.origin}
                 people={trip.people}
                 showTimes={false}
+                days={trip.days}
+                departureDate={trip.departure_date}
               />
               {directions && (
                 <a

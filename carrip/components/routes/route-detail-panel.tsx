@@ -28,6 +28,10 @@ type RouteDetailPanelProps = {
   map?: ReactNode
   /** 条件入力で決めた出発時刻（ルートに時刻がないとき使う） */
   departureTime?: string
+  /** 旅行日数。2以上なら旅程を日ごとに分けて表示する */
+  days?: number
+  /** 出発日（YYYY-MM-DD） */
+  departureDate?: string
   fuelKmL?: number
   /** 直前の編集からの費用差分（増加は赤・減少は緑で表示） */
   costDiff?: CostDiff | null
@@ -46,6 +50,8 @@ export function RouteDetailPanel({
   showIndexLabel = true,
   map,
   departureTime,
+  days,
+  departureDate,
   fuelKmL,
   costDiff = null,
 }: RouteDetailPanelProps) {
@@ -54,8 +60,11 @@ export function RouteDetailPanel({
   const canEdit = editable && onStopsChange != null && !recalculating
   const roundTrip = isRoundTripRoute(route)
   const legDurations = roundTrip ? computeRoundTripLegDurations(route) : null
-  const itinerary = buildItinerary(route, departureTime)
-  const endTime = itinerary.at(-1)?.time
+  const itinerary = buildItinerary(route, departureTime, { days, departureDate })
+  const lastDay = itinerary.reduce((day, entry) => (entry.kind === 'day' ? entry.day : day), 1)
+  const lastTime = itinerary.at(-1)?.time
+  // 2日以上の旅程では、何日目の時刻かを添える
+  const endTime = lastTime && lastDay > 1 ? `${lastDay}日目 ${lastTime}` : lastTime
   const directions = buildGoogleMapsDirectionsUrl({
     origin,
     stops: route.stops.map((stop) => ({ lat: stop.lat, lng: stop.lng, name: stop.name })),
@@ -185,6 +194,8 @@ export function RouteDetailPanel({
             origin={origin}
             people={people}
             departureTime={departureTime}
+            days={days}
+            departureDate={departureDate}
             onStopsChange={editable ? onStopsChange : undefined}
             disabled={!canEdit}
           />
