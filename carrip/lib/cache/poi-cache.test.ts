@@ -73,7 +73,9 @@ describe('poi cache', () => {
     await expect(getCachedPoiSearch('k')).resolves.toEqual([place('r')])
 
     await setCachedPoiSearch('k', [place('r')])
-    expect(redisMock.set).toHaveBeenCalledWith('k', [place('r')], {
+    // 保存項目の変更に合わせて、キーにバージョンを付ける
+    expect(redisMock.get).toHaveBeenCalledWith('v2:k')
+    expect(redisMock.set).toHaveBeenCalledWith('v2:k', [place('r')], {
       ex: 60 * 60 * 24 * 7,
     })
 

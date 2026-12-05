@@ -1,6 +1,7 @@
 import { getGoogleCloudApiKey } from '@/lib/google/config'
 import { placesApiError } from '@/lib/google/quota'
 import type { PoiPlace } from '@/lib/google/types'
+import { pickOpeningHours } from '@/lib/poi/opening-hours'
 
 type PlacesSearchResponse = {
   places?: Array<{
@@ -12,6 +13,8 @@ type PlacesSearchResponse = {
     userRatingCount?: number
     priceLevel?: string
     priceRange?: PoiPlace['priceRange']
+    regularOpeningHours?: unknown
+    businessStatus?: string
   }>
 }
 
@@ -35,6 +38,8 @@ function mapPlace(raw: NonNullable<PlacesSearchResponse['places']>[number]): Poi
     userRatingCount: raw.userRatingCount,
     priceRange: raw.priceRange,
     priceLevel: raw.priceLevel,
+    openingHours: pickOpeningHours(raw.regularOpeningHours),
+    businessStatus: raw.businessStatus,
   }
 }
 
@@ -88,7 +93,7 @@ export async function searchPlacesByText(
         'Content-Type': 'application/json',
         'X-Goog-Api-Key': apiKey,
         'X-Goog-FieldMask':
-          'places.id,places.displayName,places.formattedAddress,places.location,places.rating,places.userRatingCount,places.priceRange,places.priceLevel',
+          'places.id,places.displayName,places.formattedAddress,places.location,places.rating,places.userRatingCount,places.priceRange,places.priceLevel,places.regularOpeningHours,places.businessStatus',
       },
       body: JSON.stringify(body),
     }
