@@ -1,4 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
+import { shareExpiresAt } from '@/lib/share/expiry'
 import type { Database } from '@/types/supabase'
 
 type DbClient = SupabaseClient<Database>
@@ -46,8 +47,7 @@ export async function createShareForRoute(
     return null
   }
 
-  const expiresAt = new Date()
-  expiresAt.setDate(expiresAt.getDate() + 7)
+  const expiresAt = shareExpiresAt()
 
   const { data: existing } = await supabase
     .from('shares')
