@@ -2,7 +2,7 @@
 
 import { useRef, useState, type PointerEvent } from 'react'
 import { CloseIcon, GripIcon } from '@/components/ui/icons'
-import { formatDuration, formatYen } from '@/lib/format'
+import { formatDuration, formatJapaneseDate, formatYen } from '@/lib/format'
 import { driverChangeBadgeLabel } from '@/lib/poi/stop-labels'
 import { buildItinerary } from '@/lib/routes/itinerary'
 import { moveItem } from '@/lib/routes/reorder-stops'
@@ -23,6 +23,10 @@ type ItineraryListProps = {
   compact?: boolean
   /** 出発時刻がわからないとき false にすると、時刻の代わりに順番を出す */
   showTimes?: boolean
+  /** 旅行日数。2以上なら「1日目」「2日目」に分けて表示する */
+  days?: number
+  /** 出発日（YYYY-MM-DD）。日ごとの見出しに日付を出す */
+  departureDate?: string
 }
 
 function admissionText(stop: RouteStop): string | null {
@@ -40,8 +44,10 @@ export function ItineraryList({
   disabled = false,
   compact = false,
   showTimes = true,
+  days,
+  departureDate,
 }: ItineraryListProps) {
-  const entries = buildItinerary(route, departureTime)
+  const entries = buildItinerary(route, departureTime, { days, departureDate })
   const editable = onStopsChange != null
   const canEdit = editable && !disabled
   const stops = route.stops
@@ -110,6 +116,37 @@ export function ItineraryList({
   return (
     <ol className="m-0 list-none border-t border-line p-0">
       {entries.map((entry) => {
+        if (entry.kind === 'day') {
+          return (
+            <li
+              key={`day-${entry.day}`}
+              className="border-b border-line bg-soft px-1 py-3"
+            >
+              <p className="m-0 text-[15px] font-bold">
+                {entry.day}日目
+                {entry.date && (
+                  <span className="ml-2 text-[13px] font-normal text-ink-soft">
+                    {formatJapaneseDate(entry.date)}
+                  </span>
+                )}
+                <span className="ml-2 text-[13px] font-normal text-muted">
+                  運転 {formatDuration(entry.driveMinutes)}
+                </span>
+              </p>
+              {entry.day > 1 && (
+                <p className="mt-1 mb-0 text-[13px] text-muted">
+                  {showTimes ? `${entry.time} ` : ''}前日の最後の地点から出発
+                </p>
+              )}
+              {entry.overLimit && (
+                <p className="mt-1 mb-0 text-[13px] font-medium text-cost-admission" role="alert">
+                  この日の運転が12時間を超えています。行き先を減らすか日数を増やしてください
+                </p>
+              )}
+            </li>
+          )
+        }
+
         if (entry.kind !== 'stop') {
           return (
             <li
