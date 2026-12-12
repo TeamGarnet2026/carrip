@@ -61,7 +61,7 @@ test('条件を入力し、おすすめの行き先からルートと料金ま�
   await expect(page).toHaveURL(/\/plan\/[^/]+\/spots/, { timeout: NAVIGATION_TIMEOUT })
   await expect(page.getByText('おすすめから3か所を自動で選びました')).toBeVisible()
   if (isMobile) {
-    // スマホ：画面下に選んだ数、カードの ✓ で外す
+    // スマホ：画面下に選んだ数、一覧の「追加済み」で外す
     await expect(page.getByText('3か所を選択中')).toBeVisible()
     await page.getByRole('button', { name: '清水寺を外す' }).filter({ visible: true }).click()
     await expect(page.getByText('2か所を選択中')).toBeVisible()

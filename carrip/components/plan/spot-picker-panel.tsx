@@ -11,7 +11,7 @@ import {
   useSyncExternalStore,
 } from 'react'
 import { Button } from '@/components/ui/button'
-import { CheckIcon, CloseIcon, PlusIcon, SearchIcon } from '@/components/ui/icons'
+import { CloseIcon, SearchIcon } from '@/components/ui/icons'
 import { Spinner } from '@/components/ui/spinner'
 import { formatJapaneseDate, formatTripLength } from '@/lib/format'
 import { PREFERENCE_OPTIONS, VEHICLE_PRESETS } from '@/lib/plan/constants'
@@ -65,14 +65,6 @@ const SUGGEST_FILTERS: Array<{ id: string | null; label: string }> = [
   { id: 'gourmet', label: 'グルメ' },
   { id: 'hidden', label: '穴場' },
 ]
-
-const PHOTO_TONES = ['bg-photo-1', 'bg-photo-2', 'bg-photo-3', 'bg-photo-4']
-
-function photoTone(placeId: string): string {
-  let hash = 0
-  for (const char of placeId) hash = (hash + char.charCodeAt(0)) % PHOTO_TONES.length
-  return PHOTO_TONES[hash]
-}
 
 function toRouteStop(spot: SpotCandidate): RouteStop {
   return {
@@ -797,70 +789,35 @@ function SpotList({ state, selectedIds, isFull, onToggle, emptyMessage }: SpotLi
   }
 
   return (
-    <>
-      {/* PC: 写真枠 + 名前 + 追加ボタンの行 */}
-      <ul className="m-0 hidden list-none flex-col p-0 md:flex">
-        {state.places.map((spot) => {
-          const added = selectedIds.has(spot.place_id)
-          return (
-            <li
-              key={spot.place_id}
-              className="flex items-center gap-4 border-b border-line py-3.5"
+    <ul className="m-0 flex list-none flex-col p-0">
+      {state.places.map((spot) => {
+        const added = selectedIds.has(spot.place_id)
+        return (
+          <li
+            key={spot.place_id}
+            className="flex items-center gap-3 border-b border-line py-3.5"
+          >
+            <div className="min-w-0 flex-1">
+              <p className="m-0 truncate text-base font-semibold">{spot.name}</p>
+              <p className="mt-1 mb-0 truncate text-[13px] text-muted">{spotMeta(spot)}</p>
+            </div>
+            <button
+              type="button"
+              onClick={() => onToggle(spot)}
+              disabled={!added && isFull}
+              aria-pressed={added}
+              aria-label={added ? `${spot.name}を外す` : `${spot.name}を追加`}
+              className={`min-h-10 shrink-0 rounded-lg px-4 text-sm transition disabled:opacity-40 ${
+                added
+                  ? 'bg-brand-soft text-brand'
+                  : 'border border-line-strong bg-surface text-ink hover:bg-soft'
+              }`}
             >
-              <span
-                className={`h-16 w-16 shrink-0 rounded-xl ${photoTone(spot.place_id)}`}
-                aria-hidden
-              />
-              <div className="min-w-0 flex-1">
-                <p className="m-0 truncate text-base font-semibold">{spot.name}</p>
-                <p className="mt-1 mb-0 truncate text-[13px] text-muted">{spotMeta(spot)}</p>
-              </div>
-              <button
-                type="button"
-                onClick={() => onToggle(spot)}
-                disabled={!added && isFull}
-                aria-pressed={added}
-                className={`min-h-10 shrink-0 rounded-lg px-4 text-sm transition disabled:opacity-40 ${
-                  added
-                    ? 'bg-brand-soft text-brand'
-                    : 'border border-line-strong bg-surface text-ink hover:bg-soft'
-                }`}
-              >
-                {added ? '追加済み' : '追加'}
-              </button>
-            </li>
-          )
-        })}
-      </ul>
-
-      {/* スマホ: 写真カードのグリッド（右上で追加 / 外す） */}
-      <ul className="m-0 grid list-none grid-cols-2 gap-x-3 gap-y-5 p-0 md:hidden">
-        {state.places.map((spot) => {
-          const added = selectedIds.has(spot.place_id)
-          return (
-            <li key={spot.place_id}>
-              <div className={`relative aspect-[9/8] rounded-2xl ${photoTone(spot.place_id)}`}>
-                <button
-                  type="button"
-                  onClick={() => onToggle(spot)}
-                  disabled={!added && isFull}
-                  aria-pressed={added}
-                  aria-label={added ? `${spot.name}を外す` : `${spot.name}を追加`}
-                  className={`absolute top-2 right-2 grid h-9 w-9 place-items-center rounded-full disabled:opacity-40 ${
-                    added ? 'bg-brand text-white' : 'bg-surface text-ink'
-                  }`}
-                >
-                  {added ? <CheckIcon className="h-4 w-4" /> : <PlusIcon className="h-4 w-4" />}
-                </button>
-              </div>
-              <p className="mt-2 mb-0 truncate text-[15px] font-semibold">{spot.name}</p>
-              <p className="mt-0.5 mb-0 truncate text-[13px] text-muted">
-                {spot.rating != null ? `評価 ${spot.rating.toFixed(1)}` : shortAddress(spot.address)}
-              </p>
-            </li>
-          )
-        })}
-      </ul>
-    </>
+              {added ? '追加済み' : '追加'}
+            </button>
+          </li>
+        )
+      })}
+    </ul>
   )
 }
