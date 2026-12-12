@@ -99,7 +99,6 @@ curl -X POST http://localhost:3000/api/routes/build \
 | 画面 | URL | ログイン |
 |------|-----|----------|
 | トップ | `/` | 不要 |
-| ルート候補（モック） | `/plan/demo/routes` | 不要 |
 | プラン保存 | `/plan/:id/confirmed` | **必須**（未ログイン時は `/login` へ） |
 | マイプラン | `/trips` | **必須** |
 | ログイン | `/login` | — |
