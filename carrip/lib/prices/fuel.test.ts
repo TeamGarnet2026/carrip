@@ -4,6 +4,7 @@ import {
   resolveFuelPricesWithFallback,
 } from '@/lib/prices/fuel'
 import {
+  EV_ELECTRICITY_YEN_PER_KWH,
   FUEL_PRICE_YEN,
   getFuelPriceYen,
   resolveFuelType,
@@ -88,6 +89,19 @@ describe('resolveFuelPriceForVehicle', () => {
 
     expect(result.fuel_type).toBe('diesel')
     expect(result.price_yen).toBe(result.prices.diesel)
+  })
+})
+
+describe('resolveFuelPriceForVehicle (EV)', () => {
+  it('uses the electricity unit price instead of gasoline price for EV', async () => {
+    delete process.env.NEXT_PUBLIC_SUPABASE_URL
+    delete process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
+    delete process.env.GOVERNMENT_FUEL_API_URL
+
+    const result = await resolveFuelPriceForVehicle('京都府', { type: 'ev' })
+
+    expect(result.price_yen).toBe(EV_ELECTRICITY_YEN_PER_KWH)
+    expect(result.source).toBe('ev_fixed')
   })
 })
 
