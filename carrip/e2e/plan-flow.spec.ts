@@ -7,6 +7,9 @@ import { mockExternalApis } from './support/mock-api'
  */
 const pageErrors: string[] = []
 
+// 開発サーバーは初めて開く画面をその場でコンパイルするため、画面遷移だけ長めに待つ
+const NAVIGATION_TIMEOUT = 45_000
+
 test.beforeEach(async ({ page }) => {
   pageErrors.length = 0
   page.on('pageerror', (error) => pageErrors.push(error.message))
@@ -29,7 +32,14 @@ test('条件を入力し、おすすめの行き先からルートと料金ま�
   // 1. 出発地・日程
   await page.goto('/plan/new?step=1')
   await page.waitForLoadState('networkidle')
-  await page.getByLabel('出発地').fill('京都駅')
+  // 出発地は候補から選ぶ（選ぶまで「次へ」は押せない）。
+  // 画面の準備（ハイドレーション）前に入力すると消えることがあるため、候補が出るまで入力し直す
+  const originOption = page.getByRole('option', { name: /京都駅/ })
+  await expect(async () => {
+    await page.getByLabel('出発地').fill('京都駅')
+    await expect(originOption).toBeVisible({ timeout: 3_000 })
+  }).toPass({ timeout: 30_000 })
+  await originOption.click()
   await page.getByRole('button', { name: '次へ' }).click()
 
   // 2. 目的地・人数・車種
@@ -48,7 +58,7 @@ test('条件を入力し、おすすめの行き先からルートと料金ま�
   await page.getByRole('button', { name: '行き先を選ぶ' }).click()
 
   // 行き先：おすすめから日帰りの3か所が自動で選ばれる
-  await expect(page).toHaveURL(/\/plan\/[^/]+\/spots/)
+  await expect(page).toHaveURL(/\/plan\/[^/]+\/spots/, { timeout: NAVIGATION_TIMEOUT })
   await expect(page.getByText('おすすめから3か所を自動で選びました')).toBeVisible()
   if (isMobile) {
     // スマホ：画面下に選んだ数、カードの ✓ で外す
@@ -70,7 +80,7 @@ test('条件を入力し、おすすめの行き先からルートと料金ま�
     .getByRole('button', { name: isMobile ? '料金を計算' : 'ルートと料金を計算する' })
     .filter({ visible: true })
     .click()
-  await expect(page).toHaveURL(/\/plan\/[^/]+\/routes/)
+  await expect(page).toHaveURL(/\/plan\/[^/]+\/routes/, { timeout: NAVIGATION_TIMEOUT })
   await expect(page.getByRole('heading', { name: 'ルートと料金' })).toBeVisible()
   await expect(page.getByRole('radiogroup', { name: 'ルート候補' }).getByRole('radio')).toHaveCount(3)
   if (isMobile) {
