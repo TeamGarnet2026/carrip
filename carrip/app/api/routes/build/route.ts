@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server'
 import { ZodError } from 'zod'
+import { ROUTE_BUILD_RATE_LIMITS, enforceRateLimits } from '@/lib/api/rate-limit'
 import {
   buildRouteCacheKey,
   getCacheBackend,
@@ -68,6 +69,10 @@ export async function POST(request: Request) {
         cache_ttl_seconds: ttlSeconds,
       })
     }
+
+    // キャッシュヒットとスタブは外部APIを呼ばないため、ここで初めて回数を数える
+    const limited = await enforceRateLimits(request, ROUTE_BUILD_RATE_LIMITS)
+    if (limited) return limited
 
     const result = await buildRoutes(params)
     if (cacheBackend) {
