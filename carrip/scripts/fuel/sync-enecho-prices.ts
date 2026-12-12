@@ -105,7 +105,9 @@ async function main() {
   }
 
   console.log('UPSERT completed successfully')
-  console.log('→ /test-fuel で source が enecho_db になることを確認してください')
+  console.log(
+    '→ GET /api/prices/fuel?prefecture=東京都 の source が enecho_db になることを確認してください'
+  )
 }
 
 main().catch((error) => {
