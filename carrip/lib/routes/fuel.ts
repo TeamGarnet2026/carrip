@@ -14,6 +14,19 @@ export const FUEL_PRICE_YEN: Record<FuelType, number> = {
   premium: 190,
 }
 
+/**
+ * EV の電気代目安単価（円/kWh）。
+ * 仕様書に定義がないため、家電公取協の目安単価（2022年改定・税込 31円/kWh）を採用する。
+ */
+export const EV_ELECTRICITY_YEN_PER_KWH = 31
+
+export const EV_VEHICLE_TYPE = 'ev'
+
+/** EV は fuel_km_l に電費（km/kWh）を持ち、ガソリン単価ではなく電気代単価で計算する */
+export function isEvVehicle(vehicle: { type: string }): boolean {
+  return vehicle.type === EV_VEHICLE_TYPE
+}
+
 export const VEHICLE_PRESET_TYPES = [
   'compact',
   'kei',
@@ -53,5 +66,6 @@ export function resolveFuelType(vehicle: VehicleFuelInput): FuelType {
 }
 
 export function getFuelPriceYen(vehicle: VehicleFuelInput): number {
+  if (isEvVehicle(vehicle)) return EV_ELECTRICITY_YEN_PER_KWH
   return FUEL_PRICE_YEN[resolveFuelType(vehicle)]
 }

@@ -4,6 +4,13 @@ import type { PoiPlace } from '@/lib/google/types'
 
 const POI_CACHE_KEY_PREFIX = 'poi:search:'
 
+/** 保存する項目を変えたら上げる（v2: 営業時間・営業状態を追加） */
+const POI_CACHE_VERSION = 'v2'
+
+function versionedKey(cacheKey: string): string {
+  return `${POI_CACHE_VERSION}:${cacheKey}`
+}
+
 const memoryCache = new Map<
   string,
   { value: PoiPlace[]; expiresAt: number }
@@ -25,17 +32,17 @@ export async function getCachedPoiSearch(
 ): Promise<PoiPlace[] | null> {
   if (isRedisConfigured()) {
     try {
-      return await getRedis().get<PoiPlace[]>(cacheKey)
+      return await getRedis().get<PoiPlace[]>(versionedKey(cacheKey))
     } catch (error) {
       console.warn('POI cache read failed:', error)
       return null
     }
   }
 
-  const entry = memoryCache.get(cacheKey)
+  const entry = memoryCache.get(versionedKey(cacheKey))
   if (!entry) return null
   if (Date.now() > entry.expiresAt) {
-    memoryCache.delete(cacheKey)
+    memoryCache.delete(versionedKey(cacheKey))
     return null
   }
   return entry.value
@@ -47,14 +54,14 @@ export async function setCachedPoiSearch(
 ): Promise<void> {
   if (isRedisConfigured()) {
     try {
-      await getRedis().set(cacheKey, places, { ex: ROUTE_CACHE_TTL_SECONDS })
+      await getRedis().set(versionedKey(cacheKey), places, { ex: ROUTE_CACHE_TTL_SECONDS })
     } catch (error) {
       console.warn('POI cache write failed:', error)
     }
     return
   }
 
-  memoryCache.set(cacheKey, {
+  memoryCache.set(versionedKey(cacheKey), {
     value: places,
     expiresAt: Date.now() + ROUTE_CACHE_TTL_SECONDS * 1000,
   })

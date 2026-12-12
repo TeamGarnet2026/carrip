@@ -28,6 +28,7 @@ import {
   type CostDiff,
 } from '@/lib/routes/cost-diff'
 import { recalculateRouteCostsLocally } from '@/lib/routes/cost-sources'
+import { getEffectiveFuelEfficiency } from '@/lib/routes/fuel-efficiency'
 import type {
   RouteCandidate,
   RouteSearchResponse,
@@ -493,7 +494,7 @@ export function RoutesListPanel({ planId }: RoutesListPanelProps) {
               departureTime={session?.form.options.departureTime}
               days={session?.form.days}
               departureDate={session?.form.departureDate}
-              fuelKmL={session?.form.vehicle.fuel_km_l}
+              fuelKmL={session ? getEffectiveFuelEfficiency(session.form.vehicle) : undefined}
               costDiff={selectedCostDiff}
             />
           </div>
