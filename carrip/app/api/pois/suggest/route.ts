@@ -3,6 +3,7 @@ import { ZodError, z } from 'zod'
 import { enforceRateLimit } from '@/lib/api/rate-limit'
 import { isGoogleCloudConfigured } from '@/lib/google/config'
 import { FREE_PLAN_ENDED_MESSAGE } from '@/lib/google/quota'
+import { tripDatesQuerySchema } from '@/lib/poi/opening-hours'
 import { suggestTouristSpots, toSpotCandidate } from '@/lib/poi/suggest'
 
 const suggestQuerySchema = z.object({
@@ -32,9 +33,16 @@ export async function GET(request: Request) {
       preferences: url.searchParams.getAll('preference'),
     })
 
+    const trip = tripDatesQuerySchema.parse({
+      date: url.searchParams.get('date') ?? undefined,
+      days: url.searchParams.get('days') ?? undefined,
+    })
+
+    // 旅行日に営業していない候補は除外する（仕様書 POI候補選定フロー Step4）
     const result = await suggestTouristSpots(
       query.prefecture,
-      query.preferences
+      query.preferences,
+      trip
     )
 
     // 利用上限で1件も出せないときは、その旨を画面に伝える
