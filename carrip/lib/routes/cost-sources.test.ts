@@ -107,12 +107,14 @@ describe('describeCostSources', () => {
       ['government_api', 'high'],
       ['monthly_fallback', 'medium'],
       ['fixed_fallback', 'low'],
+      ['ev_fixed', 'medium'],
       [undefined, 'medium'],
     ] as const
     for (const [fuel, confidence] of cases) {
       expect(describeCostSources({ fuel }).fuel.confidence).toBe(confidence)
     }
     expect(describeCostSources({ fuel: 'enecho_db' }).fuel.label).toContain('資源エネルギー庁')
+    expect(describeCostSources({ fuel: 'ev_fixed' }).fuel.label).toContain('31円/kWh')
   })
 
   it('labels toll, parking and admission sources', () => {

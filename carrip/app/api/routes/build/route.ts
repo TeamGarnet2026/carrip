@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server'
 import { publicErrorMessage } from '@/lib/api/errors'
 import { ZodError } from 'zod'
-import { enforceRateLimit } from '@/lib/api/rate-limit'
+import { ROUTE_BUILD_RATE_LIMITS, enforceRateLimits } from '@/lib/api/rate-limit'
 import {
   buildRouteCacheKey,
   getCacheBackend,
@@ -27,14 +27,6 @@ function errorResponse(error: unknown, fallbackMessage: string) {
 }
 
 export async function POST(request: Request) {
-  // ログイン不要で Google Routes / NAVITIME を呼ぶため、回数を制限して利用料を抑える
-  const limited = await enforceRateLimit(request, {
-    name: 'routes-build',
-    limit: 10,
-    windowSeconds: 60,
-  })
-  if (limited) return limited
-
   const { searchParams } = new URL(request.url)
 
   if (searchParams.get('mode') === 'stub') {
@@ -78,6 +70,10 @@ export async function POST(request: Request) {
         cache_ttl_seconds: ttlSeconds,
       })
     }
+
+    // キャッシュヒットとスタブは外部APIを呼ばないため、ここで初めて回数を数える
+    const limited = await enforceRateLimits(request, ROUTE_BUILD_RATE_LIMITS)
+    if (limited) return limited
 
     const result = await buildRoutes(params)
     if (cacheBackend) {

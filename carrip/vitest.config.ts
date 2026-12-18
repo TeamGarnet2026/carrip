@@ -13,8 +13,6 @@ export default defineConfig({
         '**/*.test.ts',
         // 型定義のみのファイル
         'lib/**/types.ts',
-        // 開発用の API テスト画面の定義
-        'lib/dev/**',
       ],
       reporter: ['text-summary', 'text', 'html', 'json-summary'],
       reportsDirectory: './coverage',

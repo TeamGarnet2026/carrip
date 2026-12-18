@@ -1,7 +1,10 @@
 import { NextResponse } from 'next/server'
 import { publicErrorMessage } from '@/lib/api/errors'
 import { ZodError } from 'zod'
-import { enforceRateLimit } from '@/lib/api/rate-limit'
+import {
+  ROUTE_RECALCULATE_RATE_LIMITS,
+  enforceRateLimits,
+} from '@/lib/api/rate-limit'
 import {
   recalculateRoute,
   recalculateRouteStub,
@@ -10,14 +13,6 @@ import { routeRecalculateSchema } from '@/lib/routes/schema'
 import { isRouteGenerationConfigured } from '@/lib/routes/build'
 
 export async function POST(request: Request) {
-  // ログイン不要で Google Routes / NAVITIME を呼ぶため、回数を制限して利用料を抑える
-  const limited = await enforceRateLimit(request, {
-    name: 'routes-recalculate',
-    limit: 20,
-    windowSeconds: 60,
-  })
-  if (limited) return limited
-
   const { searchParams } = new URL(request.url)
   const stubMode = searchParams.get('mode') === 'stub'
 
@@ -38,6 +33,10 @@ export async function POST(request: Request) {
         { status: 503 }
       )
     }
+
+    // スタブは外部APIを呼ばないため、ライブ計算のときだけ回数を数える
+    const limited = await enforceRateLimits(request, ROUTE_RECALCULATE_RATE_LIMITS)
+    if (limited) return limited
 
     const result = await recalculateRoute(body)
     return NextResponse.json({ ...result, mode: 'live' })

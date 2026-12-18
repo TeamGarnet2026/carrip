@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button'
 import { Spinner } from '@/components/ui/spinner'
 import { formatJapaneseDate } from '@/lib/format'
 import { loadPlanSession } from '@/lib/plan/storage'
+import { SHARE_EXPIRY_DAYS } from '@/lib/share/expiry'
 import { createShareQrDataUrl } from '@/lib/share/qr'
 
 type SharePanelProps = {
@@ -138,7 +139,9 @@ export function SharePanel({ planId, routeId }: SharePanelProps) {
               {copied ? 'コピーしました' : 'コピー'}
             </Button>
           </div>
-          <p className="mt-2 mb-0 text-[13px] text-muted">7日間有効（{expires}まで）</p>
+          <p className="mt-2 mb-0 text-[13px] text-muted">
+            {SHARE_EXPIRY_DAYS}日間有効（{expires}まで）
+          </p>
         </div>
 
         <Button size="lg" className="w-full" onClick={handleLineShare}>

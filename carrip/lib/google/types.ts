@@ -1,3 +1,5 @@
+import type { OpeningHours } from '@/lib/poi/opening-hours'
+
 export type PoiPlace = {
   id: string
   name: string
@@ -20,6 +22,10 @@ export type PoiPlace = {
   }
   priceLevel?: string
   category?: string
+  /** 曜日ごとの営業時間帯（Places API の regularOpeningHours.periods） */
+  openingHours?: OpeningHours
+  /** OPERATIONAL / CLOSED_TEMPORARILY / CLOSED_PERMANENTLY */
+  businessStatus?: string
 }
 
 export type RouteMetrics = {

@@ -1,7 +1,7 @@
 # Carrip セキュリティ問題定義書（2026-11 診断）
 
 **プロジェクト名：** Carrip（カーリップ）
-**作成日：** 2026-11-28
+**作成日：** 2026-11-28（2026-12-18 更新：main の最新状態に合わせて PR を更新し、再診断の結果を反映）
 **対象：** `carrip/`（Next.js アプリ）、`carrip/supabase/migrations/`（RLS・スキーマ）、依存パッケージ
 **修正 PR：** [TeamGarnet2026/carrip#764](https://github.com/TeamGarnet2026/carrip/pull/764)（**未マージ**）
 **関連ドキュメント：** [デプロイ手順](../deploy.md)、[障害対応フロー](../incident.md)
@@ -23,7 +23,12 @@
 |---|---|---|
 | 高リスク | 4 件 | PR #764 で修正済み。うち 2 件は DB・API キーの作業が必要 |
 | 中リスク | 4 件 | PR #764 で修正済み。うち 1 件は DB の作業が必要 |
-| 低リスク・要確認 | 5 件 | 未対応（「5. 残っている課題」を参照） |
+| 低リスク・要確認 | 6 件 | 未対応（「5. 残っている課題」を参照） |
+
+### 2026-12-18 時点の本番の状態
+
+PR #764 が未マージのため、**本番（main）には H-2〜H-4・M-1〜M-4 の問題がまだ残っています**。ただし H-3 のうち、ルート生成・再計算の回数制限だけは別の PR（#766）で修正済みです。
+本番 DB に関数 `get_shared_trip` はまだなく、H-1 のマイグレーションは未適用です。anon key で件数だけを確認したところ、期限内の共有は 0 件で、現時点で実際に漏れているデータはありません。ただし、**誰かが共有リンクを発行した時点から読める状態になります**。また #772 で共有の有効期限が 7 日から **30 日** に延びたため、読める期間も長くなっています。早めの対応をお願いします。
 
 ---
 
@@ -47,6 +52,7 @@ apikey: <anon key>
 ```
 
 さらに `trips_select_shared` により、共有中の trip の**全カラム**（`owner_id`・`origin`（自宅住所の可能性がある）・`vehicle_json` など）も anon から読めます。共有リンクを知っている人だけが見られるという前提が成り立っていません。
+共有の有効期限は 30 日（#772）なので、共有を発行したプランは最大 30 日間、誰からでも読める状態になります。
 
 **解決方法**
 
@@ -93,14 +99,15 @@ apikey: <anon key>
 
 **解決方法**
 
-| API | 制限（1 IP あたり） |
-|---|---|
-| `POST /api/routes/build` | 1 分 10 回 |
-| `POST /api/routes/recalculate` | 1 分 20 回 |
-| `GET /api/prices/toll` | 1 分 30 回 |
-| `GET /api/health/google-maps` | 本番では 404（開発環境のみ有効） |
+| API | 制限（1 IP あたり） | 対応した PR |
+|---|---|---|
+| `POST /api/routes/build` | 1 分 5 回・1 時間 30 回（キャッシュに当たったときは数えない） | #766（マージ済み） |
+| `POST /api/routes/recalculate` | 1 分 20 回・1 時間 200 回 | #766（マージ済み） |
+| `GET /api/prices/toll` | 1 分 30 回 | #764 |
+| `GET /api/health/google-maps` | 本番では 404（開発環境のみ有効） | #764 |
 
 回数制限のカウンターは Upstash Redis に保存されます（未設定時はメモリ）。
+なお、#766 の制限も「`X-Forwarded-For` の先頭の値」で利用者を区別しているため、M-4 の修正（#764）が入るまでは偽のヘッダーですり抜けられます。
 
 ---
 
@@ -318,7 +325,7 @@ curl.exe -s "https://qrgtaxatrictwmowsbmz.supabase.co/rest/v1/shares?select=*" -
 | DB | `supabase/migrations/20261128120000_share_rpc_lockdown.sql`（新規）、`supabase/migrations/20261128130000_pois_owned_by_creator.sql`（新規）、`supabase/config.toml`、`types/supabase.ts` |
 | 共有（H-1） | `lib/share/service.ts`、`app/api/share/[short_code]/route.ts` |
 | API キー（H-2） | `next.config.ts`、`lib/google/maps-key.ts`、`components/routes/routes-map.tsx`、`components/routes/routes-google-map.tsx`、`.env.example`、`README.md`、`docs/deploy.md` |
-| 回数制限（H-3・M-4） | `lib/api/rate-limit.ts`、`app/api/routes/build/route.ts`、`app/api/routes/recalculate/route.ts`、`app/api/prices/toll/route.ts`、`app/api/health/google-maps/route.ts` |
+| 回数制限（H-3・M-4） | `lib/api/rate-limit.ts`、`app/api/prices/toll/route.ts`、`app/api/health/google-maps/route.ts`（ルート生成・再計算の制限は #766 のものをそのまま使う） |
 | 依存（H-4） | `package.json`、`package-lock.json` |
 | リダイレクト（M-1） | `lib/auth/safe-redirect.ts`（新規）、`app/login/page.tsx`、`app/signup/page.tsx`、`utils/supabase/middleware.ts` |
 | エラー文言（M-2） | `lib/api/errors.ts`（新規）、`app/api/**/route.ts`、`lib/routes/build.ts`、`lib/routes/recalculate.ts` |
