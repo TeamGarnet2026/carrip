@@ -8,6 +8,7 @@ type VehicleValue = {
   type: string
   fuel_km_l?: number
   fuel_type?: FuelType
+  capacity?: number
 }
 
 type VehicleSelectorProps = {
@@ -27,7 +28,7 @@ const FUEL_CHOICES: Array<{ id: FuelType; label: string }> = [
 ]
 
 function presetDescription(preset: (typeof VEHICLE_PRESETS)[number]): string {
-  if (preset.id === 'custom') return `${preset.capacity}人乗り · 燃費を直接入力`
+  if (preset.id === 'custom') return '燃費・乗車人数を直接入力'
   const unit = preset.id === 'ev' ? 'km/kWh' : 'km/L'
   return `${preset.capacity}人乗り · ${preset.fuelKmL} ${unit} · ${preset.example.split('・')[0]}など`
 }
@@ -67,6 +68,7 @@ export function VehicleSelector({
                       ...value,
                       type: preset.id,
                       fuel_km_l: preset.id === 'custom' ? value.fuel_km_l : preset.fuelKmL,
+                      capacity: preset.id === 'custom' ? (value.capacity ?? preset.capacity) : preset.capacity,
                     })
                   }
                 />
@@ -81,21 +83,38 @@ export function VehicleSelector({
       </fieldset>
 
       {isCustom && (
-        <Input
-          label="燃費（km/L または km/kWh）"
-          type="number"
-          min="1"
-          max="200"
-          suffix="km/L"
-          value={value.fuel_km_l?.toString() ?? ''}
-          onChange={(next) =>
-            onChange({
-              ...value,
-              fuel_km_l: next ? Number(next) : undefined,
-            })
-          }
-          helperText="1〜200 の範囲で入力してください"
-        />
+        <div className="grid gap-5 sm:grid-cols-2">
+          <Input
+            label="燃費（km/L または km/kWh）"
+            type="number"
+            min="1"
+            max="200"
+            suffix="km/L"
+            value={value.fuel_km_l?.toString() ?? ''}
+            onChange={(next) =>
+              onChange({
+                ...value,
+                fuel_km_l: next ? Number(next) : undefined,
+              })
+            }
+            helperText="1〜200 の範囲で入力してください"
+          />
+          <Input
+            label="乗車人数"
+            type="number"
+            min="1"
+            max="15"
+            suffix="人"
+            value={value.capacity?.toString() ?? ''}
+            onChange={(next) =>
+              onChange({
+                ...value,
+                capacity: next ? Number.parseInt(next, 10) : undefined,
+              })
+            }
+            helperText="1〜15 人の範囲で入力してください"
+          />
+        </div>
       )}
 
       {!isEv && (

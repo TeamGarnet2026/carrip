@@ -56,6 +56,10 @@ describe('multi-vehicle capacity and cost', () => {
     // 小型車(5人) + 軽自動車(4人) = 9人 で 10人 → 3台目を追加
     const threeCars = syncVehiclesForPeople([{ type: 'compact' }, { type: 'kei' }], 10)
     expect(threeCars).toHaveLength(3)
+
+    // カスタム(2人乗り) で 5人 → 3台（合計6人）
+    const customCars = syncVehiclesForPeople([{ type: 'custom', capacity: 2, fuel_km_l: 15, fuel_type: 'regular' }], 5)
+    expect(customCars).toHaveLength(3)
   })
 
   it('multiplies fuel, toll, and parking by vehicle count while keeping admission per person', () => {
