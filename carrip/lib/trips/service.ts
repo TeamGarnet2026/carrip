@@ -116,9 +116,11 @@ export async function createTripForUser(
     })
   }
 
-  const { error: stopsError } = await supabase.from('route_stops').insert(stopRows)
-  if (stopsError) {
-    throw new Error(stopsError.message)
+  if (stopRows.length > 0) {
+    const { error: stopsError } = await supabase.from('route_stops').insert(stopRows)
+    if (stopsError) {
+      throw new Error(stopsError.message)
+    }
   }
 
   return {
