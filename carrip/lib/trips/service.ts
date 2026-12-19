@@ -4,8 +4,14 @@ import type { CreateTripInput } from '@/lib/trips/schema'
 
 type DbClient = SupabaseClient<Database>
 
+/**
+ * 自分が登録した POI だけを再利用する。
+ * 他人が登録した行を使うと、偽の名前・座標で先に登録されたときに
+ * 自分のプランへ偽の地点が表示されてしまうため。
+ */
 async function upsertPoi(
   supabase: DbClient,
+  userId: string,
   stop: CreateTripInput['route']['stops'][number],
   prefecture: string | undefined
 ) {
@@ -13,6 +19,8 @@ async function upsertPoi(
     .from('pois')
     .select('id')
     .eq('google_place_id', stop.place_id)
+    .eq('created_by', userId)
+    .limit(1)
     .maybeSingle()
 
   if (existing?.id) {
@@ -22,6 +30,7 @@ async function upsertPoi(
   const { data, error } = await supabase
     .from('pois')
     .insert({
+      created_by: userId,
       google_place_id: stop.place_id,
       name: stop.name,
       lat: stop.lat,
@@ -89,7 +98,7 @@ export async function createTripForUser(
   const stopRows = []
 
   for (const [index, stop] of input.route.stops.entries()) {
-    const poiId = await upsertPoi(supabase, stop, prefecture)
+    const poiId = await upsertPoi(supabase, userId, stop, prefecture)
     stopRows.push({
       route_id: route.id,
       poi_id: poiId,

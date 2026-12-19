@@ -1,4 +1,6 @@
 import { NextResponse } from 'next/server'
+import { publicErrorMessage } from '@/lib/api/errors'
+import { enforceRateLimit } from '@/lib/api/rate-limit'
 import { createClient } from '@/utils/supabase/server'
 import { getShareByShortCode } from '@/lib/share/service'
 
@@ -6,7 +8,15 @@ type ShareParams = {
   params: Promise<{ short_code: string }>
 }
 
-export async function GET(_request: Request, { params }: ShareParams) {
+export async function GET(request: Request, { params }: ShareParams) {
+  // 共有コードの総当たりを防ぐ
+  const limited = await enforceRateLimit(request, {
+    name: 'share-view',
+    limit: 30,
+    windowSeconds: 60,
+  })
+  if (limited) return limited
+
   try {
     const { short_code } = await params
     const supabase = await createClient()
@@ -33,7 +43,7 @@ export async function GET(_request: Request, { params }: ShareParams) {
     return NextResponse.json(result)
   } catch (error) {
     const message =
-      error instanceof Error ? error.message : '共有情報の取得に失敗しました'
+      publicErrorMessage(error, '共有情報の取得に失敗しました')
     console.error('GET /api/share/[short_code] failed:', error)
     return NextResponse.json({ error: message }, { status: 500 })
   }

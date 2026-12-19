@@ -8,13 +8,8 @@ const nextConfig: NextConfig = {
   turbopack: {
     root: projectRoot,
   },
-  env: {
-    // マップ表示用。専用キーがなければ GOOGLE_CLOUD_API_KEY を流用する
-    NEXT_PUBLIC_GOOGLE_MAPS_API_KEY:
-      process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY ??
-      process.env.GOOGLE_CLOUD_API_KEY ??
-      '',
-  },
+  // GOOGLE_CLOUD_API_KEY（Places / Routes 用）はサーバー専用。
+  // ブラウザのマップ表示には、リファラー制限付きの NEXT_PUBLIC_GOOGLE_MAPS_API_KEY を別に用意する
 }
 
 export default nextConfig

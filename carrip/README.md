@@ -19,8 +19,8 @@ http://localhost:3000 を開きます。
 |--------|------|------|
 | `NEXT_PUBLIC_SUPABASE_URL` | Supabase プロジェクト URL | クライアント可（`NEXT_PUBLIC_`） |
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Supabase anon key（RLS 前提） | クライアント可（`NEXT_PUBLIC_`） |
-| `GOOGLE_CLOUD_API_KEY` | Google Maps Platform（Places / Routes / **マップ表示** など） | サーバー利用。マップ表示時はビルド時にクライアントへ注入 |
-| `NEXT_PUBLIC_GOOGLE_MAPS_API_KEY` | マップ表示専用キー（任意） | 未設定なら `GOOGLE_CLOUD_API_KEY` を流用 |
+| `GOOGLE_CLOUD_API_KEY` | Google Maps Platform（Places / Routes など） | **サーバー専用**（API 制限を設定） |
+| `NEXT_PUBLIC_GOOGLE_MAPS_API_KEY` | マップ表示専用キー（HTTP リファラー制限 + Maps JavaScript API のみに制限） | クライアント可。未設定なら OpenStreetMap で表示 |
 | `RAPIDAPI_KEY` | RapidAPI キー（NAVITIME Route(car)） | **サーバー専用** |
 | `RAPIDAPI_HOST` | RapidAPI ホスト（`navitime-route-car.p.rapidapi.com`） | **サーバー専用** |
 | `UPSTASH_REDIS_REST_URL` | Upstash Redis REST URL | **サーバー専用** |

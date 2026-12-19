@@ -45,7 +45,7 @@ export function RoutesMap(props: RoutesMapProps) {
   const [fallbackReason, setFallbackReason] = useState<string | null>(
     apiKey
       ? null
-      : 'GOOGLE_CLOUD_API_KEY が未設定のため OpenStreetMap を表示しています'
+      : 'NEXT_PUBLIC_GOOGLE_MAPS_API_KEY が未設定のため OpenStreetMap を表示しています'
   )
 
   const handleGoogleMapsAuthFailure = useCallback(() => {

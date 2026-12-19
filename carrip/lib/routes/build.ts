@@ -1,4 +1,5 @@
 import { isGoogleCloudConfigured } from '@/lib/google/config'
+import { PublicError } from '@/lib/api/errors'
 import { geocodeAddress } from '@/lib/google/places'
 import type { LatLng } from '@/lib/maps/route-corridor'
 import { isNavitimeConfigured } from '@/lib/navitime/config'
@@ -89,12 +90,12 @@ export async function buildRoutes(
 
   const originLatLng = request.origin_location ?? (await geocodeAddress(request.origin))
   if (!originLatLng) {
-    throw new Error(`出発地「${request.origin}」の位置情報を取得できませんでした`)
+    throw new PublicError(`出発地「${request.origin}」の位置情報を取得できませんでした`)
   }
 
   const destinations = await resolveDestinationPoints(request.prefecture)
   if (destinations.length === 0) {
-    throw new Error(
+    throw new PublicError(
       `${request.prefecture.join('、')} の位置情報を取得できませんでした`
     )
   }

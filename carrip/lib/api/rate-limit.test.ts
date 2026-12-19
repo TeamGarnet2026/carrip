@@ -30,14 +30,28 @@ afterEach(() => {
 })
 
 describe('clientIdentifier', () => {
-  it('uses the first x-forwarded-for address', () => {
+  it('prefers the platform headers over x-forwarded-for', () => {
+    expect(
+      clientIdentifier(
+        request({
+          'x-vercel-forwarded-for': '9.9.9.9',
+          'x-real-ip': '3.3.3.3',
+          'x-forwarded-for': '1.1.1.1',
+        })
+      )
+    ).toBe('9.9.9.9')
+    expect(
+      clientIdentifier(request({ 'x-real-ip': '3.3.3.3', 'x-forwarded-for': '1.1.1.1' }))
+    ).toBe('3.3.3.3')
+  })
+
+  it('uses the last x-forwarded-for address, which the client cannot spoof', () => {
     expect(clientIdentifier(request({ 'x-forwarded-for': '1.1.1.1, 2.2.2.2' }))).toBe(
-      '1.1.1.1'
+      '2.2.2.2'
     )
   })
 
-  it('falls back to x-real-ip and then "unknown"', () => {
-    expect(clientIdentifier(request({ 'x-real-ip': '3.3.3.3' }))).toBe('3.3.3.3')
+  it('falls back to "unknown"', () => {
     expect(clientIdentifier(request())).toBe('unknown')
   })
 })

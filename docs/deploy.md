@@ -49,8 +49,8 @@ Vercel ダッシュボード → Settings → **Environment Variables** で登�
 |---|---|---|---|
 | `NEXT_PUBLIC_SUPABASE_URL` | ✅ | Production / Preview | Supabase → Project Settings → API |
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | ✅ | Production / Preview | 同上（anon key） |
-| `GOOGLE_CLOUD_API_KEY` | ✅ | Production / Preview | Google Cloud → 認証情報（Places / Routes / Maps JavaScript API） |
-| `NEXT_PUBLIC_GOOGLE_MAPS_API_KEY` | 任意 | Production / Preview | 地図表示専用キーを分ける場合のみ。未設定時は `GOOGLE_CLOUD_API_KEY` を使用 |
+| `GOOGLE_CLOUD_API_KEY` | ✅ | Production / Preview | Google Cloud → 認証情報。**サーバー専用**（Places API (New) / Routes API） |
+| `NEXT_PUBLIC_GOOGLE_MAPS_API_KEY` | ✅ | Production / Preview | 地図表示専用キー（ブラウザに公開される。Maps JavaScript API）。未設定時は OpenStreetMap で表示 |
 | `RAPIDAPI_KEY` | ✅ | Production / Preview | RapidAPI（NAVITIME Route(car)） |
 | `RAPIDAPI_HOST` | ✅ | Production / Preview | `navitime-route-car.p.rapidapi.com` |
 | `UPSTASH_REDIS_REST_URL` | ✅（本番） | Production | Upstash コンソール |
@@ -62,8 +62,10 @@ Vercel ダッシュボード → Settings → **Environment Variables** で登�
 
 **Google Cloud 側の設定**
 
-- [ ] API キーの「アプリケーションの制限」→ HTTP リファラーに本番ドメイン（`https://<本番ドメイン>/*`）を追加
+- [ ] サーバー用キー（`GOOGLE_CLOUD_API_KEY`）：「API の制限」を Places API (New) / Routes API のみにする（HTTP リファラーの制限はかけない。サーバーからの呼び出しが拒否されるため）
+- [ ] 地図表示用キー（`NEXT_PUBLIC_GOOGLE_MAPS_API_KEY`）：「アプリケーションの制限」→ HTTP リファラーに本番ドメイン（`https://<本番ドメイン>/*`）・プレビュー・`http://localhost:3000/*` を追加し、「API の制限」を Maps JavaScript API のみにする
 - [ ] Places API (New) / Routes API / Maps JavaScript API が有効
+- 詳しくは [セキュリティ問題定義書 3. API キーの再発行](./security/2026-11-security-review.md#3-api-キーの再発行) を参照
 - [ ] 予算アラート（$150/月）が設定されている（要件定義書 5-5）
 
 **Supabase 側の設定**
@@ -110,7 +112,7 @@ Vercel ダッシュボード → Settings → **Environment Variables** で登�
 
 - [ ] トップページが表示される
 - [ ] `GET /api/health/redis` が `ok: true` かつ `backend: "redis"` を返す
-- [ ] `GET /api/health/google-maps` がエラーを返さない
+- [ ] `GET /api/health/google-maps` が **404** になる（呼ぶたびに有料 API が動くため本番では無効）
 - [ ] 条件入力 → 行き先選択 → ルート一覧まで進み、費用が表示される
 - [ ] ログイン → プラン保存 → マイプランに表示される
 - [ ] 共有 URL を発行し、未ログインのブラウザで開ける
