@@ -13,6 +13,10 @@ type VehicleValue = {
 type VehicleSelectorProps = {
   value: VehicleValue
   onChange: (value: VehicleValue) => void
+  /** 複数台選択時にラジオボタンの name を分けるための接頭辞 */
+  namePrefix?: string
+  /** 車種セクションの見出し（例: 「1台目の車種」） */
+  title?: string
 }
 
 /** 画面での表示名（ガソリン → レギュラー） */
@@ -23,9 +27,9 @@ const FUEL_CHOICES: Array<{ id: FuelType; label: string }> = [
 ]
 
 function presetDescription(preset: (typeof VEHICLE_PRESETS)[number]): string {
-  if (preset.id === 'custom') return '燃費を直接入力'
+  if (preset.id === 'custom') return `${preset.capacity}人乗り · 燃費を直接入力`
   const unit = preset.id === 'ev' ? 'km/kWh' : 'km/L'
-  return `${preset.fuelKmL} ${unit} · ${preset.example.split('・')[0]}など`
+  return `${preset.capacity}人乗り · ${preset.fuelKmL} ${unit} · ${preset.example.split('・')[0]}など`
 }
 
 function presetLabel(label: string): string {
@@ -33,7 +37,12 @@ function presetLabel(label: string): string {
 }
 
 /** 車種（燃費つきのカード）と燃料の選択 */
-export function VehicleSelector({ value, onChange }: VehicleSelectorProps) {
+export function VehicleSelector({
+  value,
+  onChange,
+  namePrefix = 'vehicle',
+  title = '車種',
+}: VehicleSelectorProps) {
   const isCustom = value.type === 'custom'
   const isEv = value.type === 'ev'
   const selectedFuel = value.fuel_type ?? 'regular'
@@ -41,7 +50,7 @@ export function VehicleSelector({ value, onChange }: VehicleSelectorProps) {
   return (
     <div className="flex flex-col gap-7">
       <fieldset className="m-0 border-0 p-0">
-        <legend className="mb-3 p-0 text-sm font-semibold">車種</legend>
+        <legend className="mb-3 p-0 text-sm font-semibold">{title}</legend>
         <div className="grid grid-cols-[repeat(auto-fill,minmax(190px,1fr))] gap-3">
           {VEHICLE_PRESETS.map((preset) => (
             <label
@@ -51,7 +60,7 @@ export function VehicleSelector({ value, onChange }: VehicleSelectorProps) {
               <span className="flex items-center gap-2.5 text-[15px] whitespace-nowrap">
                 <input
                   type="radio"
-                  name="vehicle-type"
+                  name={`${namePrefix}-type`}
                   checked={value.type === preset.id}
                   onChange={() =>
                     onChange({
@@ -97,7 +106,7 @@ export function VehicleSelector({ value, onChange }: VehicleSelectorProps) {
               <label key={fuel.id} className="carrip-option">
                 <input
                   type="radio"
-                  name="fuel-type"
+                  name={`${namePrefix}-fuel`}
                   checked={isCustom ? value.fuel_type === fuel.id : selectedFuel === fuel.id}
                   onChange={() => onChange({ ...value, fuel_type: fuel.id })}
                 />

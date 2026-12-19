@@ -3,6 +3,7 @@ import {
   COST_FOCUSED_ROUTE_ID,
   CUSTOM_ROUTE_ID,
 } from '@/lib/routes/cost-focused-plan'
+import { resolveRequestVehicles } from '@/lib/plan/vehicle'
 import { scoreRoutes } from '@/lib/routes/scoring'
 import type {
   RouteGenerateRequest,
@@ -89,12 +90,13 @@ export function buildRoutesStub(input: {
       const factor = [1.15, 0.85, 1.0][index]
       const directRoute = id !== CUSTOM_ROUTE_ID
       const stops = directRoute ? [] : customStops
-      const toll = Math.round(12000 * request.days * factor * 0.25)
+      const vehicleCount = resolveRequestVehicles(request).length
+      const toll = Math.round(12000 * request.days * factor * 0.25) * vehicleCount
       // 直行プランも走行距離は発生するため、観光地なしでも燃料費は計算する
-      const fuel = Math.round(12000 * request.days * factor * 0.35)
+      const fuel = Math.round(12000 * request.days * factor * 0.35) * vehicleCount
       const parking = directRoute
         ? 0
-        : stops.reduce((total, stop) => total + (stop.parking_yen ?? 0), 0)
+        : stops.reduce((total, stop) => total + (stop.parking_yen ?? 0), 0) * vehicleCount
       const admission = directRoute
         ? 0
         : stops.reduce(

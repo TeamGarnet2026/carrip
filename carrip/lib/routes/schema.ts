@@ -29,6 +29,7 @@ export const routeGenerateSchema = z.object({
   days: z.number().int().min(1).max(7),
   people: z.number().int().min(1).max(15),
   vehicle: vehicleSchema,
+  vehicles: z.array(vehicleSchema).min(1).max(15).optional(),
   budget_per_person: z.number().int().positive().optional(),
   preferences: z.array(z.string()).optional(),
   options: z

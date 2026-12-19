@@ -49,14 +49,14 @@ export const PREFECTURES = [
 ] as const
 
 export const VEHICLE_PRESETS = [
-  { id: 'kei', label: '軽自動車', fuelKmL: 24, example: 'N-BOX・タント' },
-  { id: 'compact', label: '小型車', fuelKmL: 20, example: 'フィット・ヤリス' },
-  { id: 'sedan', label: '普通車', fuelKmL: 16, example: 'Mazda3・カローラ' },
-  { id: 'minivan', label: 'ミニバン', fuelKmL: 14, example: 'ステップワゴン' },
-  { id: 'suv', label: 'SUV', fuelKmL: 13, example: 'RAV4・ハリアー' },
-  { id: 'large', label: '大型SUV/ミニバン', fuelKmL: 11, example: 'アルファード' },
-  { id: 'ev', label: 'EV（電気自動車）', fuelKmL: 7, example: 'リーフ・Model 3' },
-  { id: 'custom', label: 'カスタム入力', fuelKmL: 0, example: '燃費を直接入力' },
+  { id: 'kei', label: '軽自動車', fuelKmL: 24, capacity: 4, example: 'N-BOX・タント' },
+  { id: 'compact', label: '小型車', fuelKmL: 20, capacity: 5, example: 'フィット・ヤリス' },
+  { id: 'sedan', label: '普通車', fuelKmL: 16, capacity: 5, example: 'Mazda3・カローラ' },
+  { id: 'minivan', label: 'ミニバン', fuelKmL: 14, capacity: 7, example: 'ステップワゴン' },
+  { id: 'suv', label: 'SUV', fuelKmL: 13, capacity: 5, example: 'RAV4・ハリアー' },
+  { id: 'large', label: '大型SUV/ミニバン', fuelKmL: 11, capacity: 8, example: 'アルファード' },
+  { id: 'ev', label: 'EV（電気自動車）', fuelKmL: 7, capacity: 5, example: 'リーフ・Model 3' },
+  { id: 'custom', label: 'カスタム入力', fuelKmL: 0, capacity: 5, example: '燃費を直接入力' },
 ] as const
 
 export const PREFERENCE_OPTIONS = [

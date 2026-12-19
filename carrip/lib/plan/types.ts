@@ -26,6 +26,12 @@ export type TripFormValues = {
     fuel_km_l?: number
     fuel_type?: 'diesel' | 'regular' | 'premium'
   }
+  /** 人数が1台の定員を超える場合の全車両リスト（1台目は vehicle と同じ） */
+  vehicles?: Array<{
+    type: string
+    fuel_km_l?: number
+    fuel_type?: 'diesel' | 'regular' | 'premium'
+  }>
   budgetPerPerson: number | null
   budgetMode: 'per_person' | 'total'
   preferences: string[]
@@ -100,6 +106,9 @@ export function toRouteGenerateRequest(
     days: form.days,
     people: form.people,
     vehicle: form.vehicle,
+    ...(form.vehicles && form.vehicles.length > 0
+      ? { vehicles: form.vehicles }
+      : {}),
     budget_per_person: budgetPerPerson,
     preferences: form.preferences.length > 0 ? form.preferences : undefined,
     options: {
