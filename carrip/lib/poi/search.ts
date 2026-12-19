@@ -1,3 +1,7 @@
+import {
+  getCachedPoiSearch,
+  setCachedPoiSearch,
+} from '@/lib/cache/poi-cache'
 import { getGoogleCloudApiKey } from '@/lib/google/config'
 import { placesApiError } from '@/lib/google/quota'
 import type { PoiPlace } from '@/lib/google/types'
@@ -65,6 +69,23 @@ export async function searchPlacesByText(
   textQuery: string,
   options: PoiSearchOptions = {}
 ): Promise<PoiPlace[]> {
+  // 呼び出し側でキャッシュしていない経路でも API 消費が繰り返されないよう、
+  // 検索条件単位でキャッシュする（locationBias は約100m単位に丸めて共有する）
+  const bias = options.locationBias
+  const cacheKey = [
+    'poi:text-search:v1',
+    textQuery,
+    options.maxResultCount ?? 10,
+    options.regionCode ?? '',
+    bias
+      ? `${bias.lat.toFixed(3)},${bias.lng.toFixed(3)},${bias.radiusMeters ?? 50000}`
+      : '',
+    options.skipQualityFilter ? 'raw' : 'filtered',
+  ].join('|')
+
+  const cached = await getCachedPoiSearch(cacheKey)
+  if (cached) return cached
+
   const apiKey = getGoogleCloudApiKey()
   const body: Record<string, unknown> = {
     textQuery,
@@ -109,47 +130,50 @@ export async function searchPlacesByText(
     .map(mapPlace)
     .filter((place): place is PoiPlace => place !== null)
 
-  return options.skipQualityFilter ? places : filterQualityPlaces(places)
+  const result = options.skipQualityFilter
+    ? places
+    : filterQualityPlaces(places)
+
+  // 空結果は一時的な検索失敗の可能性があるためキャッシュしない
+  if (result.length > 0) {
+    await setCachedPoiSearch(cacheKey, result)
+  }
+  return result
 }
 
 export async function searchRestAreas(
   query: string,
   category: 'rest_area' | 'service_area' | 'all' = 'all'
 ): Promise<PoiPlace[]> {
-  const keywords =
+  // キーワードごとに複数回検索せず、1回の検索でまとめて Places API の消費を抑える
+  const textQuery =
     category === 'service_area'
-      ? ['サービスエリア', 'SA']
+      ? `${query} サービスエリア SA`.trim()
       : category === 'rest_area'
-        ? ['道の駅']
-        : ['道の駅', 'サービスエリア']
+        ? `${query} 道の駅`.trim()
+        : `${query} 道の駅 サービスエリア`.trim()
 
-  const results = await Promise.all(
-    keywords.map((keyword) =>
-      searchPlacesByText(`${query} ${keyword}`.trim(), {
-        maxResultCount: 10,
-        skipQualityFilter: true,
-      })
-    )
-  )
+  const places = await searchPlacesByText(textQuery, {
+    maxResultCount: 20,
+    skipQualityFilter: true,
+  })
 
   const seen = new Set<string>()
   const merged: PoiPlace[] = []
 
-  for (const places of results) {
-    for (const place of places) {
-      if (seen.has(place.id)) continue
-      seen.add(place.id)
-      const inferredCategory =
-        place.name.includes('サービスエリア') || place.name.includes('SA')
-          ? 'service_area'
-          : place.name.includes('道の駅')
-            ? 'rest_area'
-            : 'tourist'
-      merged.push({
-        ...place,
-        category: category === 'all' ? inferredCategory : category,
-      })
-    }
+  for (const place of places) {
+    if (seen.has(place.id)) continue
+    seen.add(place.id)
+    const inferredCategory =
+      place.name.includes('サービスエリア') || place.name.includes('SA')
+        ? 'service_area'
+        : place.name.includes('道の駅')
+          ? 'rest_area'
+          : 'tourist'
+    merged.push({
+      ...place,
+      category: category === 'all' ? inferredCategory : category,
+    })
   }
 
   return merged.slice(0, 20)

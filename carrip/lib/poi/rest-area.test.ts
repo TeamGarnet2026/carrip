@@ -1,13 +1,35 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   insertDriverChangeStops,
   parseDriveLegDurations,
   planDriverChangeInsertions,
 } from '@/lib/poi/rest-area'
 import * as poiSearch from '@/lib/poi/search'
+import type { PoiPlace } from '@/lib/google/types'
 import type { RouteSection } from '@/lib/routes/types'
 
+const searchOsmNearbyMock = vi.fn()
+vi.mock('@/lib/poi/osm-search', () => ({
+  searchOsmNearby: (...args: unknown[]) => searchOsmNearbyMock(...args),
+}))
+
+// テスト間でキャッシュが残らないよう、POIキャッシュはテスト専用のMapで差し替える
+const poiCacheStore = new Map<string, PoiPlace[]>()
+vi.mock('@/lib/cache/poi-cache', () => ({
+  getCachedPoiSearch: async (key: string) => poiCacheStore.get(key) ?? null,
+  setCachedPoiSearch: async (key: string, places: PoiPlace[]) => {
+    poiCacheStore.set(key, places)
+  },
+}))
+
 describe('insertDriverChangeStops', () => {
+  beforeEach(() => {
+    poiCacheStore.clear()
+    // 既定ではOSMに候補が無い想定（Placesフォールバックをモックする従来テスト用）
+    searchOsmNearbyMock.mockReset()
+    searchOsmNearbyMock.mockResolvedValue([])
+  })
+
   afterEach(() => {
     vi.restoreAllMocks()
   })
@@ -47,6 +69,46 @@ describe('insertDriverChangeStops', () => {
     )
 
     expect(result.map((stop) => stop.id)).toEqual(['sa-up', 'dest'])
+  })
+
+  it('uses OSM candidates without calling Places when available', async () => {
+    const origin = { lat: 35.0, lng: 136.5 }
+    const destination = {
+      id: 'dest',
+      name: '目的地',
+      address: '目的地',
+      lat: 35.0,
+      lng: 135.5,
+      category: 'tourist',
+    }
+    const placesSpy = vi
+      .spyOn(poiSearch, 'searchPlacesByText')
+      .mockResolvedValue([])
+    searchOsmNearbyMock.mockResolvedValueOnce([
+      {
+        id: 'osm:node:1',
+        name: 'テストSA (上り)',
+        address: '',
+        lat: 35.0,
+        lng: 135.75,
+        category: 'service_area',
+      },
+    ])
+
+    const result = await insertDriverChangeStops(
+      [destination],
+      [
+        // 120分 / 上限90分で挿入は1地点（75%地点）だけ計画される
+        { type: 'move', name: '高速', duration_min: 120 },
+        { type: 'point', name: '目的地' },
+      ],
+      90,
+      true,
+      origin
+    )
+
+    expect(result.map((stop) => stop.id)).toEqual(['osm:node:1', 'dest'])
+    expect(placesSpy).not.toHaveBeenCalled()
   })
 
   it('picks stops along the driven road instead of the straight line', async () => {
