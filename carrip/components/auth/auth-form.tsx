@@ -17,19 +17,28 @@ export function AuthForm({ mode, redirectTo }: AuthFormProps) {
   const router = useRouter()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
+  const [confirmPassword, setConfirmPassword] = useState('')
   const [message, setMessage] = useState<string | null>(null)
+  const [infoMessage, setInfoMessage] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
 
   const isLogin = mode === 'login'
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
-    setLoading(true)
     setMessage(null)
+    setInfoMessage(null)
+
+    if (!isLogin && password !== confirmPassword) {
+      setMessage('パスワードが一致しません')
+      return
+    }
+
+    setLoading(true)
 
     const supabase = createClient()
 
-    const { error } = isLogin
+    const { data, error } = isLogin
       ? await supabase.auth.signInWithPassword({ email, password })
       : await supabase.auth.signUp({ email, password })
 
@@ -37,6 +46,13 @@ export function AuthForm({ mode, redirectTo }: AuthFormProps) {
 
     if (error) {
       setMessage(translateSupabaseError(error))
+      return
+    }
+
+    if (!isLogin && !data.session) {
+      setInfoMessage(
+        '確認メールを送信しました。メール内のリンクを開いて登録を完了してからログインしてください。'
+      )
       return
     }
 
@@ -89,12 +105,38 @@ export function AuthForm({ mode, redirectTo }: AuthFormProps) {
         />
         {!isLogin && <p className="m-0 text-[13px] text-muted">6文字以上</p>}
       </div>
+      {!isLogin && (
+        <div className="flex flex-col gap-2">
+          <label htmlFor="confirmPassword" className="text-sm font-semibold">
+            パスワード（確認）
+          </label>
+          <input
+            id="confirmPassword"
+            type="password"
+            autoComplete="new-password"
+            required
+            minLength={6}
+            value={confirmPassword}
+            onChange={(e) => setConfirmPassword(e.target.value)}
+            className={fieldClass}
+            style={fieldStyle}
+          />
+        </div>
+      )}
       {message && (
         <p
           className="m-0 rounded-[10px] bg-[#f6e4dd] px-4 py-3 text-sm font-medium text-[#8a3f27]"
           role="alert"
         >
           {message}
+        </p>
+      )}
+      {infoMessage && (
+        <p
+          className="m-0 rounded-[10px] bg-[#e6f3ec] px-4 py-3 text-sm font-medium text-[#1f5c3a]"
+          role="status"
+        >
+          {infoMessage}
         </p>
       )}
       <button
