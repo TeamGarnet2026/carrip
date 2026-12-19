@@ -1,3 +1,8 @@
+import { ROUTE_CACHE_TTL_SECONDS } from '@/lib/cache/constants'
+import {
+  getPersistentCache,
+  setPersistentCache,
+} from '@/lib/cache/persistent-cache'
 import { getGoogleCloudApiKey } from '@/lib/google/config'
 import type { PoiPlace } from '@/lib/google/types'
 
@@ -72,7 +77,12 @@ function calculateParkingTotal(hourlyYen: number, stayMinutes: number): number {
   return hourlyYen * hours
 }
 
-export async function fetchParkingOptionsFromPlace(
+const parkingOptionsInFlight = new Map<
+  string,
+  Promise<ParkingOptions | null>
+>()
+
+async function fetchParkingOptionsFromPlaceUncached(
   placeId: string
 ): Promise<ParkingOptions | null> {
   const apiKey = getGoogleCloudApiKey()
@@ -93,7 +103,37 @@ export async function fetchParkingOptionsFromPlace(
   if (!response.ok) return null
 
   const data = (await response.json()) as { parkingOptions?: ParkingOptions }
+  // 「情報なし」もキャッシュする（空オブジェクトを「なし」の印にする）ことで、
+  // 同じ地点への GetPlace 呼び出しを繰り返さない
+  await setPersistentCache(
+    `places:parking-options:v1:${placeId}`,
+    data.parkingOptions ?? {},
+    ROUTE_CACHE_TTL_SECONDS
+  )
   return data.parkingOptions ?? null
+}
+
+export async function fetchParkingOptionsFromPlace(
+  placeId: string
+): Promise<ParkingOptions | null> {
+  // OSM 由来の地点には Google の place_id が無いため GetPlace を叩かない
+  if (placeId.startsWith('osm:')) return null
+
+  const cacheKey = `places:parking-options:v1:${placeId}`
+  const cached = await getPersistentCache<ParkingOptions>(cacheKey)
+  if (cached && typeof cached === 'object') {
+    return Object.keys(cached).length > 0 ? cached : null
+  }
+
+  // 同じ地点への同時取得（複数ルート候補の並列計算など）を1回にまとめる
+  const inFlight = parkingOptionsInFlight.get(placeId)
+  if (inFlight) return inFlight
+
+  const request = fetchParkingOptionsFromPlaceUncached(placeId).finally(() => {
+    parkingOptionsInFlight.delete(placeId)
+  })
+  parkingOptionsInFlight.set(placeId, request)
+  return request
 }
 
 export async function resolveParkingFeeForStop(

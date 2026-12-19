@@ -1,4 +1,8 @@
 import { ROUTE_CACHE_TTL_SECONDS } from '@/lib/cache/constants'
+import {
+  getPersistentCache,
+  setPersistentCache,
+} from '@/lib/cache/persistent-cache'
 import { getRedis, isRedisConfigured } from '@/lib/redis/client'
 import type { PoiPlace } from '@/lib/google/types'
 
@@ -30,41 +34,66 @@ export function getPoiCacheKey(
 export async function getCachedPoiSearch(
   cacheKey: string
 ): Promise<PoiPlace[] | null> {
+  const key = versionedKey(cacheKey)
+
   if (isRedisConfigured()) {
     try {
-      return await getRedis().get<PoiPlace[]>(versionedKey(cacheKey))
+      const cached = await getRedis().get<PoiPlace[]>(key)
+      if (cached) return cached
     } catch (error) {
       console.warn('POI cache read failed:', error)
-      return null
     }
-  }
 
-  const entry = memoryCache.get(versionedKey(cacheKey))
-  if (!entry) return null
-  if (Date.now() > entry.expiresAt) {
-    memoryCache.delete(versionedKey(cacheKey))
+    // Redis に無い場合は Supabase の永続キャッシュから復元し、Redis にも書き戻す
+    const persistent = await getPersistentCache<PoiPlace[]>(key)
+    if (persistent && Array.isArray(persistent)) {
+      try {
+        await getRedis().set(key, persistent, { ex: ROUTE_CACHE_TTL_SECONDS })
+      } catch (error) {
+        console.warn('POI cache write failed:', error)
+      }
+      return persistent
+    }
     return null
   }
-  return entry.value
+
+  const entry = memoryCache.get(key)
+  if (entry && Date.now() <= entry.expiresAt) return entry.value
+  if (entry) memoryCache.delete(key)
+
+  // メモリに無い場合（コールドスタート直後など）は永続キャッシュから復元する
+  const persistent = await getPersistentCache<PoiPlace[]>(key)
+  if (persistent && Array.isArray(persistent)) {
+    memoryCache.set(key, {
+      value: persistent,
+      expiresAt: Date.now() + ROUTE_CACHE_TTL_SECONDS * 1000,
+    })
+    return persistent
+  }
+  return null
 }
 
 export async function setCachedPoiSearch(
   cacheKey: string,
   places: PoiPlace[]
 ): Promise<void> {
+  const key = versionedKey(cacheKey)
+
   if (isRedisConfigured()) {
     try {
-      await getRedis().set(versionedKey(cacheKey), places, { ex: ROUTE_CACHE_TTL_SECONDS })
+      await getRedis().set(key, places, { ex: ROUTE_CACHE_TTL_SECONDS })
     } catch (error) {
       console.warn('POI cache write failed:', error)
     }
-    return
+  } else {
+    memoryCache.set(key, {
+      value: places,
+      expiresAt: Date.now() + ROUTE_CACHE_TTL_SECONDS * 1000,
+    })
   }
 
-  memoryCache.set(versionedKey(cacheKey), {
-    value: places,
-    expiresAt: Date.now() + ROUTE_CACHE_TTL_SECONDS * 1000,
-  })
+  // インスタンスをまたいで共有するため Supabase にも保存する（未設定時は no-op）
+  await setPersistentCache(key, places, ROUTE_CACHE_TTL_SECONDS)
 }
 
 export async function getCachedPlacesByPrefecture(

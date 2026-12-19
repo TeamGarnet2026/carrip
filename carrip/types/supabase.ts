@@ -101,6 +101,30 @@ export type Database = {
         }
         Relationships: []
       }
+      places_cache: {
+        Row: {
+          cache_key: string
+          created_at: string
+          expires_at: string
+          updated_at: string
+          value: Json
+        }
+        Insert: {
+          cache_key: string
+          created_at?: string
+          expires_at: string
+          updated_at?: string
+          value: Json
+        }
+        Update: {
+          cache_key?: string
+          created_at?: string
+          expires_at?: string
+          updated_at?: string
+          value?: Json
+        }
+        Relationships: []
+      }
       pois: {
         Row: {
           category: string | null

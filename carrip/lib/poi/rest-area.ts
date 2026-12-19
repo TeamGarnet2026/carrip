@@ -2,6 +2,7 @@ import { getCachedPoiSearch, setCachedPoiSearch } from '@/lib/cache/poi-cache'
 import type { PoiPlace } from '@/lib/google/types'
 import { haversineKm, type LatLng } from '@/lib/maps/route-corridor'
 import type { RouteSection } from '@/lib/routes/types'
+import { searchOsmNearby, type OsmNearbyKind } from '@/lib/poi/osm-search'
 import { searchPlacesByText } from '@/lib/poi/search'
 
 export type DriverChangeCategory =
@@ -251,15 +252,18 @@ function locateOnLeg(path: RoutePath, legIndex: number, place: LatLng) {
 const inFlightNearbySearches = new Map<string, Promise<PoiPlace[]>>()
 
 /**
- * Places Text Search は 1 日の上限が小さいため、約1km 四方のマス単位でキャッシュする。
- * 3 本のルートを並列計算すると同じ地点を同時に探すことがあるので、実行中の検索も共有する。
+ * 周辺の休憩施設を探す。Places Text Search は 1 日の上限が小さいため、
+ * まずは無料の OpenStreetMap（Overpass API）で探し、見つからない場合にだけ Places を使う。
+ * 約1km 四方のマス単位でキャッシュし、3 本のルートを並列計算したときの
+ * 同地点への同時検索も共有する。
  */
 async function searchPlacesNear(
+  kind: OsmNearbyKind,
   keyword: string,
   point: LatLng,
   radiusMeters: number
 ): Promise<PoiPlace[]> {
-  const cacheKey = `poi:near:${keyword}:${point.lat.toFixed(2)},${point.lng.toFixed(2)}:${radiusMeters}`
+  const cacheKey = `poi:near:v2:${kind}:${point.lat.toFixed(2)},${point.lng.toFixed(2)}:${radiusMeters}`
 
   const cached = await getCachedPoiSearch(cacheKey)
   if (cached) return cached
@@ -267,16 +271,25 @@ async function searchPlacesNear(
   const inFlight = inFlightNearbySearches.get(cacheKey)
   if (inFlight) return inFlight
 
-  const request = searchPlacesByText(keyword, {
-    maxResultCount: 20,
-    skipQualityFilter: true,
-    locationBias: { lat: point.lat, lng: point.lng, radiusMeters },
-  })
-    .then(async (places) => {
-      await setCachedPoiSearch(cacheKey, places)
-      return places
+  const request = (async () => {
+    try {
+      const osmPlaces = await searchOsmNearby(kind, point, radiusMeters)
+      if (osmPlaces.length > 0) {
+        await setCachedPoiSearch(cacheKey, osmPlaces)
+        return osmPlaces
+      }
+    } catch (error) {
+      console.warn('OSM nearby search failed, falling back to Places:', error)
+    }
+
+    const places = await searchPlacesByText(keyword, {
+      maxResultCount: 20,
+      skipQualityFilter: true,
+      locationBias: { lat: point.lat, lng: point.lng, radiusMeters },
     })
-    .finally(() => inFlightNearbySearches.delete(cacheKey))
+    await setCachedPoiSearch(cacheKey, places)
+    return places
+  })().finally(() => inFlightNearbySearches.delete(cacheKey))
 
   inFlightNearbySearches.set(cacheKey, request)
   return request
@@ -287,7 +300,7 @@ async function searchHighwayRestCandidates(
   preferParkingArea: boolean
 ): Promise<DriverChangeStop[]> {
   const keyword = preferParkingArea ? 'パーキングエリア PA' : 'サービスエリア SA'
-  const places = await searchPlacesNear(keyword, point, 40000)
+  const places = await searchPlacesNear('highway_rest', keyword, point, 40000)
 
   const filtered = places.filter((place) =>
     preferParkingArea
@@ -304,7 +317,7 @@ async function searchHighwayRestCandidates(
 async function searchConvenienceStoreCandidates(
   point: LatLng
 ): Promise<DriverChangeStop[]> {
-  const places = await searchPlacesNear('コンビニ', point, 5000)
+  const places = await searchPlacesNear('convenience', 'コンビニ', point, 5000)
 
   const filtered = places.filter((place) =>
     /コンビニ|ファミリーマート|ローソン|セブン|ミニストップ|デイリーヤマザキ/i.test(

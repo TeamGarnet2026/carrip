@@ -1,3 +1,8 @@
+import { ROUTE_CACHE_TTL_SECONDS } from '@/lib/cache/constants'
+import {
+  getPersistentCache,
+  setPersistentCache,
+} from '@/lib/cache/persistent-cache'
 import { getGoogleCloudApiKey } from '@/lib/google/config'
 import {
   needsAdmissionDetailsFetch,
@@ -116,6 +121,17 @@ export async function geocodeAddress(
   const local = lookupLocalGeocode(address)
   if (local) return local
 
+  // 同じ住所のジオコーディングは Supabase キャッシュから再利用する
+  const cacheKey = `places:geocode:v1:${address}`
+  const cached = await getPersistentCache<{ lat: number; lng: number }>(cacheKey)
+  if (
+    cached &&
+    Number.isFinite(cached.lat) &&
+    Number.isFinite(cached.lng)
+  ) {
+    return cached
+  }
+
   const apiKey = getGoogleCloudApiKey()
 
   const response = await fetch(
@@ -147,14 +163,20 @@ export async function geocodeAddress(
   const location = data.places?.[0]?.location
   if (location?.latitude == null || location?.longitude == null) return null
 
-  return { lat: location.latitude, lng: location.longitude }
+  const result = { lat: location.latitude, lng: location.longitude }
+  await setPersistentCache(cacheKey, result, ROUTE_CACHE_TTL_SECONDS)
+  return result
 }
 
 function normalizePlaceResourceName(placeId: string): string {
   return placeId.startsWith('places/') ? placeId : `places/${placeId}`
 }
 
-export async function fetchPlaceAdmissionFee(placeId: string): Promise<number> {
+const admissionFeeInFlight = new Map<string, Promise<number>>()
+
+async function fetchPlaceAdmissionFeeUncached(
+  placeId: string
+): Promise<number> {
   const apiKey = getGoogleCloudApiKey()
   const resourceName = normalizePlaceResourceName(placeId)
 
@@ -177,10 +199,35 @@ export async function fetchPlaceAdmissionFee(placeId: string): Promise<number> {
     priceLevel?: string
   }
 
-  return parseAdmissionFeeFromPlace({
+  const fee = parseAdmissionFeeFromPlace({
     priceRange: data.priceRange,
     priceLevel: data.priceLevel,
   })
+  await setPersistentCache(
+    `places:admission-fee:v1:${placeId}`,
+    fee,
+    ROUTE_CACHE_TTL_SECONDS
+  )
+  return fee
+}
+
+export async function fetchPlaceAdmissionFee(placeId: string): Promise<number> {
+  // OSM 由来の地点には Google の place_id が無いため GetPlace を叩かない
+  if (placeId.startsWith('osm:')) return 0
+
+  const cacheKey = `places:admission-fee:v1:${placeId}`
+  const cached = await getPersistentCache<number>(cacheKey)
+  if (typeof cached === 'number') return cached
+
+  // 同じ地点への同時取得（複数ルート候補の並列計算など）を1回にまとめる
+  const inFlight = admissionFeeInFlight.get(placeId)
+  if (inFlight) return inFlight
+
+  const request = fetchPlaceAdmissionFeeUncached(placeId).finally(() => {
+    admissionFeeInFlight.delete(placeId)
+  })
+  admissionFeeInFlight.set(placeId, request)
+  return request
 }
 
 export async function resolveAdmissionFeesForStops(

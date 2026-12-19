@@ -13,6 +13,16 @@ vi.mock('@/lib/redis/client', () => ({
   getRedis: () => redisMock,
 }))
 
+const persistentMock = {
+  get: vi.fn(),
+  set: vi.fn(),
+}
+
+vi.mock('@/lib/cache/persistent-cache', () => ({
+  getPersistentCache: (...args: unknown[]) => persistentMock.get(...args),
+  setPersistentCache: (...args: unknown[]) => persistentMock.set(...args),
+}))
+
 const searchTouristSpots = vi.fn()
 vi.mock('@/lib/google/places', () => ({
   searchTouristSpots: (...args: unknown[]) => searchTouristSpots(...args),
@@ -39,6 +49,10 @@ beforeEach(() => {
   redisConfigured = false
   redisMock.get.mockReset()
   redisMock.set.mockReset()
+  persistentMock.get.mockReset()
+  persistentMock.set.mockReset()
+  persistentMock.get.mockResolvedValue(null)
+  persistentMock.set.mockResolvedValue(undefined)
   searchTouristSpots.mockReset()
   vi.spyOn(console, 'warn').mockImplementation(() => {})
 })
@@ -83,6 +97,30 @@ describe('poi cache', () => {
     redisMock.set.mockRejectedValueOnce(new Error('down'))
     await expect(getCachedPoiSearch('k')).resolves.toBeNull()
     await expect(setCachedPoiSearch('k', [])).resolves.toBeUndefined()
+  })
+
+  it('falls back to the persistent cache when memory is empty', async () => {
+    persistentMock.get.mockResolvedValueOnce([place('p')])
+
+    await expect(getCachedPoiSearch('poi:near:v2:test')).resolves.toEqual([
+      place('p'),
+    ])
+    expect(persistentMock.get).toHaveBeenCalledWith('v2:poi:near:v2:test')
+
+    // メモリに書き戻されるため、2回目は永続キャッシュを参照しない
+    await expect(getCachedPoiSearch('poi:near:v2:test')).resolves.toEqual([
+      place('p'),
+    ])
+    expect(persistentMock.get).toHaveBeenCalledTimes(1)
+  })
+
+  it('writes through to the persistent cache', async () => {
+    await setCachedPoiSearch('poi:write-through', [place('w')])
+    expect(persistentMock.set).toHaveBeenCalledWith(
+      'v2:poi:write-through',
+      [place('w')],
+      60 * 60 * 24 * 7
+    )
   })
 })
 
