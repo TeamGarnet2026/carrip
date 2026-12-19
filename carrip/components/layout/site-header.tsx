@@ -48,8 +48,24 @@ function Brand({ large = false }: { large?: boolean }) {
   )
 }
 
-function AccountArea({ email, showLogout, pathname }: SiteHeaderProps & { pathname: string }) {
+function AccountArea({
+  email,
+  showLogout,
+  pathname,
+  isPlanFlow,
+}: SiteHeaderProps & { pathname: string; isPlanFlow: boolean }) {
   if (email) {
+    if (isPlanFlow && !showLogout) {
+      return (
+        <Link
+          href="/trips"
+          prefetch={false}
+          className="ml-auto text-sm font-medium text-ink no-underline hover:text-brand"
+        >
+          マイプラン
+        </Link>
+      )
+    }
     return (
       <div className="ml-auto flex items-center gap-4">
         <span className="hidden max-w-[220px] truncate text-[13px] text-muted sm:inline">
@@ -139,7 +155,12 @@ export function SiteHeader({ email, showLogout }: SiteHeaderProps) {
             })}
           </nav>
         )}
-        <AccountArea email={email} showLogout={showLogout} pathname={pathname} />
+        <AccountArea
+          email={email}
+          showLogout={showLogout}
+          pathname={pathname}
+          isPlanFlow={step != null}
+        />
       </div>
 
       {/* スマホ: 旅程づくり中は「戻る + ステップ」、それ以外はロゴ + ログイン */}
@@ -161,7 +182,12 @@ export function SiteHeader({ email, showLogout }: SiteHeaderProps) {
         ) : (
           <>
             <Brand />
-            <AccountArea email={email} showLogout={showLogout} pathname={pathname} />
+            <AccountArea
+              email={email}
+              showLogout={showLogout}
+              pathname={pathname}
+              isPlanFlow={false}
+            />
           </>
         )}
       </div>

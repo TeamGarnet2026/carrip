@@ -3,6 +3,8 @@ import { AppShell } from '@/components/layout/app-shell'
 import { PlanWizard } from '@/components/plan/plan-wizard'
 import { parseOriginPlaceParams } from '@/lib/plan/origin-params'
 import { PREFECTURE_META } from '@/lib/plan/prefecture-meta'
+import { getUserWithTimeout } from '@/utils/supabase/get-user'
+import { createClient } from '@/utils/supabase/server'
 
 type PlanNewPageProps = {
   searchParams: Promise<{
@@ -47,12 +49,24 @@ function parseInitialValues(params: Awaited<PlanNewPageProps['searchParams']>) {
   }
 }
 
+async function loadUserEmail(): Promise<string | null> {
+  try {
+    const supabase = await createClient()
+    const {
+      data: { user },
+    } = await getUserWithTimeout(supabase)
+    return user?.email ?? null
+  } catch {
+    return null
+  }
+}
+
 export default async function PlanNewPage({ searchParams }: PlanNewPageProps) {
-  const params = await searchParams
+  const [params, email] = await Promise.all([searchParams, loadUserEmail()])
   const step = restorePlanWizardStep(Number(params.step ?? '1'))
 
   return (
-    <AppShell>
+    <AppShell email={email}>
       <Suspense fallback={<p className="text-sm text-muted">読み込み中…</p>}>
         <PlanWizard initialStep={step} initialValues={parseInitialValues(params)} />
       </Suspense>
