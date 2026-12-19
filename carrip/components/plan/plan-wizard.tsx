@@ -22,6 +22,11 @@ import {
 } from '@/lib/plan/constants'
 import { createPlanId, savePlanSession } from '@/lib/plan/storage'
 import { defaultTripFormValues, type TripFormValues } from '@/lib/plan/types'
+import {
+  getTotalVehicleCapacity,
+  syncVehiclesForPeople,
+  type VehicleSpec,
+} from '@/lib/plan/vehicle'
 
 type PlanWizardProps = {
   initialStep: number
@@ -63,15 +68,23 @@ function validateStep(
     if (form.people < 1 || form.people > 15) {
       errors.people = '人数は1〜15名で設定してください'
     }
-    if (form.vehicle.type === 'custom') {
-      if (
-        !form.vehicle.fuel_km_l ||
-        form.vehicle.fuel_km_l < 1 ||
-        form.vehicle.fuel_km_l > 200
-      ) {
-        errors.fuel = '燃費は1〜200 km/L の範囲で入力してください'
-      } else if (!form.vehicle.fuel_type) {
-        errors.fuel = '燃料種別を選択してください'
+    const vehicles = syncVehiclesForPeople(
+      form.vehicles ?? [form.vehicle],
+      form.people
+    )
+    for (const vehicle of vehicles) {
+      if (vehicle.type === 'custom') {
+        if (
+          !vehicle.fuel_km_l ||
+          vehicle.fuel_km_l < 1 ||
+          vehicle.fuel_km_l > 200
+        ) {
+          errors.fuel = '燃費は1〜200 km/L の範囲で入力してください'
+          break
+        } else if (!vehicle.fuel_type) {
+          errors.fuel = '燃料種別を選択してください'
+          break
+        }
       }
     }
   }
@@ -153,6 +166,27 @@ export function PlanWizard({ initialStep, initialValues }: PlanWizardProps) {
     setForm((current) => ({ ...current, ...patch }))
   }
 
+  function updatePeople(people: number) {
+    setForm((current) => {
+      const synced = syncVehiclesForPeople(current.vehicles ?? [current.vehicle], people)
+      return { ...current, people, vehicle: synced[0], vehicles: synced }
+    })
+  }
+
+  function updateVehicleAt(index: number, nextVehicle: VehicleSpec) {
+    setForm((current) => {
+      const list = [...(current.vehicles ?? [current.vehicle])]
+      list[index] = nextVehicle
+      const synced = syncVehiclesForPeople(list, current.people)
+      return { ...current, vehicle: synced[0], vehicles: synced }
+    })
+  }
+
+  const activeVehicles = useMemo(
+    () => syncVehiclesForPeople(form.vehicles ?? [form.vehicle], form.people),
+    [form.vehicles, form.vehicle, form.people]
+  )
+
   function updateOptions(patch: Partial<TripFormValues['options']>) {
     setForm((current) => ({ ...current, options: { ...current.options, ...patch } }))
   }
@@ -180,7 +214,10 @@ export function PlanWizard({ initialStep, initialValues }: PlanWizardProps) {
     }
 
     const planId = createPlanId()
-    savePlanSession({ id: planId, form })
+    savePlanSession({
+      id: planId,
+      form: { ...form, vehicle: activeVehicles[0], vehicles: activeVehicles },
+    })
     router.push(`/plan/${planId}/spots`)
   }
 
@@ -367,14 +404,38 @@ export function PlanWizard({ initialStep, initialValues }: PlanWizardProps) {
                   value={form.people}
                   min={1}
                   max={15}
-                  onChange={(people) => updateForm({ people })}
+                  onChange={(people) => updatePeople(people)}
                 />
               </div>
-              <div>
-                <VehicleSelector
-                  value={form.vehicle}
-                  onChange={(vehicle) => updateForm({ vehicle })}
-                />
+              <div className="flex flex-col gap-6">
+                {activeVehicles.length > 1 && (
+                  <p className="m-0 rounded-xl bg-soft px-4 py-3 text-[13px] text-ink-soft">
+                    {form.people}人での移動には車が{' '}
+                    <strong className="font-semibold text-ink">
+                      {activeVehicles.length}台
+                    </strong>{' '}
+                    必要です（合計定員 {getTotalVehicleCapacity(activeVehicles)}人）。燃料費・高速料金・駐車場代は台数分で計算します。
+                  </p>
+                )}
+                {activeVehicles.map((vehicle, index) => (
+                  <div
+                    key={index}
+                    className={
+                      index > 0 ? 'border-t border-line pt-6' : undefined
+                    }
+                  >
+                    <VehicleSelector
+                      namePrefix={`vehicle-${index}`}
+                      title={
+                        activeVehicles.length > 1
+                          ? `${index + 1}台目の車種`
+                          : '車種'
+                      }
+                      value={vehicle}
+                      onChange={(next) => updateVehicleAt(index, next)}
+                    />
+                  </div>
+                ))}
                 {errors.fuel && (
                   <p className="mt-2 mb-0 text-[13px] font-medium text-cost-admission" role="alert">
                     {errors.fuel}
@@ -493,10 +554,17 @@ export function PlanWizard({ initialStep, initialValues }: PlanWizardProps) {
               />
               <SummaryRow
                 label="目的地・人数"
-                value={`${form.prefecture.join('、')} · ${form.people}人`}
-                detail={`${vehicleLabel(form.vehicle.type)}${
-                  form.vehicle.fuel_km_l ? `（${form.vehicle.fuel_km_l} km/L）` : ''
-                }${form.vehicle.type === 'ev' ? '' : ` · ${fuelLabel(form.vehicle.fuel_type)}`}`}
+                value={`${form.prefecture.join('、')} · ${form.people}人${
+                  activeVehicles.length > 1 ? ` · 車${activeVehicles.length}台` : ''
+                }`}
+                detail={activeVehicles
+                  .map(
+                    (vehicle, index) =>
+                      `${activeVehicles.length > 1 ? `${index + 1}台目: ` : ''}${vehicleLabel(vehicle.type)}${
+                        vehicle.fuel_km_l ? `（${vehicle.fuel_km_l} km/L）` : ''
+                      }${vehicle.type === 'ev' ? '' : ` · ${fuelLabel(vehicle.fuel_type)}`}`
+                  )
+                  .join(' / ')}
                 onChange={() => setStep(2)}
               />
               <SummaryRow
