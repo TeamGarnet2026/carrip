@@ -5,7 +5,7 @@ import { vehicleSchema } from '@/lib/routes/schema'
 const routeStopSchema = z.object({
   place_id: z.string().min(1),
   name: z.string().min(1),
-  address: z.string().min(1),
+  address: z.string(),
   lat: z.number(),
   lng: z.number(),
   category: z.string().optional(),
@@ -28,7 +28,7 @@ const routeCandidateSchema = z.object({
   title: z.string().min(1),
   summary: z.string(),
   transport_mode: z.literal('car'),
-  stops: z.array(routeStopSchema).min(1),
+  stops: z.array(routeStopSchema),
   polyline: z.array(z.object({ lat: z.number(), lng: z.number() })),
   sections: z.array(
     z.object({
