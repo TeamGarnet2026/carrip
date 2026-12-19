@@ -200,7 +200,7 @@ export function RoutesGoogleMap({
   if (!apiKey) {
     return (
       <div className="flex h-[380px] items-center justify-center rounded-lg border border-dashed border-neutral-300 px-4 text-center text-sm text-neutral-500 dark:border-neutral-700">
-        GOOGLE_CLOUD_API_KEY を .env.local に設定してください
+        NEXT_PUBLIC_GOOGLE_MAPS_API_KEY を .env.local に設定してください
         （Maps JavaScript API を有効化し、キーの API 制限に含めてください）
       </div>
     )

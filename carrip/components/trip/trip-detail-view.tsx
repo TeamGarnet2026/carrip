@@ -143,6 +143,8 @@ export function TripDetailView({ detail }: TripDetailViewProps) {
               origin={trip.origin}
               people={trip.people}
               showTimes={false}
+              days={trip.days}
+              departureDate={trip.departure_date}
             />
           </section>
 

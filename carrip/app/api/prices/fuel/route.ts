@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server'
+import { publicErrorMessage } from '@/lib/api/errors'
 import { ZodError } from 'zod'
 import {
   resolveFuelPriceForVehicle,
@@ -34,7 +35,7 @@ export async function GET(request: Request) {
     }
 
     const message =
-      error instanceof Error ? error.message : '燃料単価の取得に失敗しました'
+      publicErrorMessage(error, '燃料単価の取得に失敗しました')
     console.error('GET /api/prices/fuel failed:', error)
     return NextResponse.json({ error: message }, { status: 502 })
   }

@@ -1,5 +1,7 @@
 import { NextResponse } from 'next/server'
+import { publicErrorMessage } from '@/lib/api/errors'
 import { ZodError } from 'zod'
+import { ROUTE_BUILD_RATE_LIMITS, enforceRateLimits } from '@/lib/api/rate-limit'
 import {
   buildRouteCacheKey,
   getCacheBackend,
@@ -19,7 +21,7 @@ function errorResponse(error: unknown, fallbackMessage: string) {
     )
   }
 
-  const message = error instanceof Error ? error.message : fallbackMessage
+  const message = publicErrorMessage(error, fallbackMessage)
   console.error('POST /api/routes/build failed:', error)
   return NextResponse.json({ error: message }, { status: 500 })
 }
@@ -68,6 +70,10 @@ export async function POST(request: Request) {
         cache_ttl_seconds: ttlSeconds,
       })
     }
+
+    // キャッシュヒットとスタブは外部APIを呼ばないため、ここで初めて回数を数える
+    const limited = await enforceRateLimits(request, ROUTE_BUILD_RATE_LIMITS)
+    if (limited) return limited
 
     const result = await buildRoutes(params)
     if (cacheBackend) {

@@ -1,5 +1,10 @@
 import { NextResponse } from 'next/server'
+import { publicErrorMessage } from '@/lib/api/errors'
 import { ZodError } from 'zod'
+import {
+  ROUTE_RECALCULATE_RATE_LIMITS,
+  enforceRateLimits,
+} from '@/lib/api/rate-limit'
 import {
   recalculateRoute,
   recalculateRouteStub,
@@ -29,6 +34,10 @@ export async function POST(request: Request) {
       )
     }
 
+    // スタブは外部APIを呼ばないため、ライブ計算のときだけ回数を数える
+    const limited = await enforceRateLimits(request, ROUTE_RECALCULATE_RATE_LIMITS)
+    if (limited) return limited
+
     const result = await recalculateRoute(body)
     return NextResponse.json({ ...result, mode: 'live' })
   } catch (error) {
@@ -40,7 +49,7 @@ export async function POST(request: Request) {
     }
 
     const message =
-      error instanceof Error ? error.message : 'ルートの再計算に失敗しました'
+      publicErrorMessage(error, 'ルートの再計算に失敗しました')
     console.error('POST /api/routes/recalculate failed:', error)
     return NextResponse.json({ error: message }, { status: 500 })
   }

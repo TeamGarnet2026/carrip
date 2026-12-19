@@ -1,4 +1,5 @@
 import { geocodeAddress } from '@/lib/google/places'
+import { PublicError } from '@/lib/api/errors'
 import { estimateRouteMetricsLocally } from '@/lib/google/routes-api'
 import { resolveFuelPriceForVehicle } from '@/lib/prices/fuel'
 import { resolveDestinationPoints } from '@/lib/routes/build'
@@ -100,7 +101,7 @@ export async function recalculateRoute(
 
   const originLatLng = request.origin_location ?? (await geocodeAddress(request.origin))
   if (!originLatLng) {
-    throw new Error(`出発地「${request.origin}」の位置情報を取得できませんでした`)
+    throw new PublicError(`出発地「${request.origin}」の位置情報を取得できませんでした`)
   }
 
   const fuelPrice = await resolveFuelPriceForVehicle(

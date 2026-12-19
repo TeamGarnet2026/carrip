@@ -1,5 +1,6 @@
 import { createServerClient } from '@supabase/ssr'
 import { NextResponse, type NextRequest } from 'next/server'
+import { safeRedirectPath } from '@/lib/auth/safe-redirect'
 import { getUserWithTimeout } from '@/utils/supabase/get-user'
 
 function isProtectedPath(pathname: string): boolean {
@@ -33,13 +34,6 @@ function isPrefetchRequest(request: NextRequest): boolean {
     request.headers.has('next-router-prefetch') ||
     request.headers.get('purpose') === 'prefetch'
   )
-}
-
-function safeRedirectPath(path: string | null): string {
-  if (path && path.startsWith('/') && !path.startsWith('//')) {
-    return path
-  }
-  return '/trips'
 }
 
 export async function updateSession(request: NextRequest) {
@@ -104,10 +98,7 @@ export async function updateSession(request: NextRequest) {
     const redirectTo = safeRedirectPath(
       request.nextUrl.searchParams.get('redirectTo')
     )
-    const url = request.nextUrl.clone()
-    url.pathname = redirectTo
-    url.search = ''
-    return NextResponse.redirect(url)
+    return NextResponse.redirect(new URL(redirectTo, request.nextUrl.origin))
   }
 
   return supabaseResponse

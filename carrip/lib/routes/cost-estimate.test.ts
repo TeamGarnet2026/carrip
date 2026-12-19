@@ -35,8 +35,9 @@ describe('buildCostBreakdown EV', () => {
       0
     )
 
-    // 100 km ÷ 7 km/kWh × 31 円/kWh ≒ 443 円（ガソリン単価で計算すると約 2,400 円になる）
-    expect(breakdown.fuel).toBe(Math.round((100 / 7) * EV_ELECTRICITY_YEN_PER_KWH))
-    expect(breakdown.fuel).toBe(443)
+    // 実効電費 7 km/kWh × 0.85 = 5.95 km/kWh
+    // 100 km ÷ 5.95 km/kWh × 31 円/kWh ≒ 521 円（ガソリン単価で計算すると約 2,800 円になる）
+    expect(breakdown.fuel).toBe(Math.round((100 / (7 * 0.85)) * EV_ELECTRICITY_YEN_PER_KWH))
+    expect(breakdown.fuel).toBe(521)
   })
 })

@@ -11,7 +11,7 @@ vi.mock('@/lib/redis/client', () => ({
   getRedis: () => redisMock,
 }))
 
-const { clientIdentifier, enforceRateLimit } = await import('@/lib/api/rate-limit')
+const { clientIdentifier, enforceRateLimit, enforceRateLimits } = await import('@/lib/api/rate-limit')
 
 function request(headers: Record<string, string> = {}) {
   return new Request('http://localhost/api/routes/build', { headers })
@@ -30,14 +30,28 @@ afterEach(() => {
 })
 
 describe('clientIdentifier', () => {
-  it('uses the first x-forwarded-for address', () => {
+  it('prefers the platform headers over x-forwarded-for', () => {
+    expect(
+      clientIdentifier(
+        request({
+          'x-vercel-forwarded-for': '9.9.9.9',
+          'x-real-ip': '3.3.3.3',
+          'x-forwarded-for': '1.1.1.1',
+        })
+      )
+    ).toBe('9.9.9.9')
+    expect(
+      clientIdentifier(request({ 'x-real-ip': '3.3.3.3', 'x-forwarded-for': '1.1.1.1' }))
+    ).toBe('3.3.3.3')
+  })
+
+  it('uses the last x-forwarded-for address, which the client cannot spoof', () => {
     expect(clientIdentifier(request({ 'x-forwarded-for': '1.1.1.1, 2.2.2.2' }))).toBe(
-      '1.1.1.1'
+      '2.2.2.2'
     )
   })
 
-  it('falls back to x-real-ip and then "unknown"', () => {
-    expect(clientIdentifier(request({ 'x-real-ip': '3.3.3.3' }))).toBe('3.3.3.3')
+  it('falls back to "unknown"', () => {
     expect(clientIdentifier(request())).toBe('unknown')
   })
 })
@@ -106,5 +120,24 @@ describe('enforceRateLimit（Redis）', () => {
     await expect(
       enforceRateLimit(request(), { name: 'test-redis-down', limit: 1, windowSeconds: 60 })
     ).resolves.toBeNull()
+  })
+})
+
+describe('enforceRateLimits', () => {
+  it('returns the first exceeded window', async () => {
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date('2026-10-10T00:00:00Z'))
+    const req = () => request({ 'x-forwarded-for': '10.0.0.9' })
+    const limits = [
+      { name: 'test-multi-minute', limit: 10, windowSeconds: 60 },
+      { name: 'test-multi-hour', limit: 2, windowSeconds: 3600 },
+    ]
+
+    await expect(enforceRateLimits(req(), limits)).resolves.toBeNull()
+    await expect(enforceRateLimits(req(), limits)).resolves.toBeNull()
+
+    const blocked = await enforceRateLimits(req(), limits)
+    expect(blocked?.status).toBe(429)
+    expect(blocked?.headers.get('Retry-After')).toBe('3600')
   })
 })
