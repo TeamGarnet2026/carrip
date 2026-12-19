@@ -8,6 +8,7 @@ export const vehicleSchema = z
     type: z.string().min(1),
     fuel_km_l: z.number().min(1).max(200).optional(),
     fuel_type: fuelTypeSchema.optional(),
+    capacity: z.number().int().min(1).max(15).optional(),
   })
   .superRefine((vehicle, ctx) => {
     if (vehicle.type === 'custom' && !vehicle.fuel_type) {

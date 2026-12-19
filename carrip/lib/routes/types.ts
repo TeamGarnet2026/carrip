@@ -95,12 +95,14 @@ export type RouteGenerateRequest = {
     type: string
     fuel_km_l?: number
     fuel_type?: 'diesel' | 'regular' | 'premium'
+    capacity?: number
   }
   /** 人数が1台の定員を超える場合の全車両リスト */
   vehicles?: Array<{
     type: string
     fuel_km_l?: number
     fuel_type?: 'diesel' | 'regular' | 'premium'
+    capacity?: number
   }>
   budget_per_person?: number
   preferences?: string[]

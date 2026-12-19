@@ -81,6 +81,14 @@ function validateStep(
         ) {
           errors.fuel = '燃費は1〜200 km/L の範囲で入力してください'
           break
+        } else if (
+          !vehicle.capacity ||
+          !Number.isInteger(vehicle.capacity) ||
+          vehicle.capacity < 1 ||
+          vehicle.capacity > 15
+        ) {
+          errors.fuel = '乗車人数は1〜15人の範囲で入力してください'
+          break
         } else if (!vehicle.fuel_type) {
           errors.fuel = '燃料種別を選択してください'
           break
@@ -561,7 +569,11 @@ export function PlanWizard({ initialStep, initialValues }: PlanWizardProps) {
                   .map(
                     (vehicle, index) =>
                       `${activeVehicles.length > 1 ? `${index + 1}台目: ` : ''}${vehicleLabel(vehicle.type)}${
-                        vehicle.fuel_km_l ? `（${vehicle.fuel_km_l} km/L）` : ''
+                        vehicle.type === 'custom' && vehicle.capacity
+                          ? `（${vehicle.capacity}人乗り${vehicle.fuel_km_l ? `・${vehicle.fuel_km_l} km/L` : ''}）`
+                          : vehicle.fuel_km_l
+                            ? `（${vehicle.fuel_km_l} km/L）`
+                            : ''
                       }${vehicle.type === 'ev' ? '' : ` · ${fuelLabel(vehicle.fuel_type)}`}`
                   )
                   .join(' / ')}
